@@ -1,9 +1,21 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
+interface TranscriptSegment {
+  text: string;
+  startTime: number;
+  endTime: number;
+  confidence: number;
+}
+
 interface VideoFile {
   file: File;
   frames: string[];
   duration: number;
+  transcript?: {
+    segments: TranscriptSegment[];
+    fullText: string;
+    language: string;
+  };
 }
 
 interface EditorState {
@@ -13,6 +25,8 @@ interface EditorState {
   mediaToDelete: string | null;
   currentVideo: VideoFile | null;
   isProcessingVideo: boolean;
+  isTranscribing: boolean;
+  transcriptionLanguage: string;
 }
 
 const initialState: EditorState = {
@@ -22,6 +36,8 @@ const initialState: EditorState = {
   mediaToDelete: null,
   currentVideo: null,
   isProcessingVideo: false,
+  isTranscribing: false,
+  transcriptionLanguage: 'en-US',
 };
 
 const editorSlice = createSlice({
@@ -51,9 +67,20 @@ const editorSlice = createSlice({
     clearCurrentVideo: (state) => {
       state.currentVideo = null;
     },
+    setTranscribing: (state, action: PayloadAction<boolean>) => {
+      state.isTranscribing = action.payload;
+    },
+    setTranscriptionLanguage: (state, action: PayloadAction<string>) => {
+      state.transcriptionLanguage = action.payload;
+    },
+    setVideoTranscript: (state, action: PayloadAction<{ segments: TranscriptSegment[]; fullText: string; language: string }>) => {
+      if (state.currentVideo) {
+        state.currentVideo.transcript = action.payload;
+      }
+    },
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, setTranscribing, setTranscriptionLanguage, setVideoTranscript } = editorSlice.actions;
 
 export default editorSlice.reducer;

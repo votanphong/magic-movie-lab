@@ -62,6 +62,29 @@ class FFmpegService {
     return 60;
   }
 
+  async extractAudioAsWav(videoFile: File): Promise<Blob> {
+    if (!this.ffmpeg || !this.isLoaded) {
+      throw new Error('FFmpeg not initialized');
+    }
+
+    const inputName = 'input.mp4';
+    const outputName = 'audio.wav';
+    
+    await this.ffmpeg.writeFile(inputName, await fetchFile(videoFile));
+    
+    await this.ffmpeg.exec([
+      '-i', inputName,
+      '-vn', // No video
+      '-acodec', 'pcm_s16le', // PCM 16-bit little-endian
+      '-ar', '16000', // Sample rate 16kHz (good for speech recognition)
+      '-ac', '1', // Mono channel
+      outputName
+    ]);
+
+    const data = await this.ffmpeg.readFile(outputName);
+    return new Blob([data], { type: 'audio/wav' });
+  }
+
   async extractFrameAtTime(videoFile: File, timeInSeconds: number): Promise<string> {
     if (!this.ffmpeg || !this.isLoaded) {
       throw new Error('FFmpeg not initialized');
@@ -87,3 +110,4 @@ class FFmpegService {
 }
 
 export const ffmpegService = new FFmpegService();
+export type { FFmpegService };
