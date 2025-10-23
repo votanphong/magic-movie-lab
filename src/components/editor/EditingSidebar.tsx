@@ -41,7 +41,7 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
   return (
     <>
       <TooltipProvider>
-        <aside className="w-16 bg-muted/30 border-l border-border flex flex-col items-center py-4 gap-2">
+        <aside className="fixed right-0 top-14 bottom-0 w-16 bg-muted/30 border-l border-border flex flex-col items-center py-4 gap-2 z-40">
           {editingTools.map((tool) => {
             const Icon = tool.icon;
             const isActive = activePanel === tool.id;
@@ -76,7 +76,7 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
       </TooltipProvider>
 
       {activePanel && (
-        <aside className="w-96 bg-background border-l border-border flex flex-col overflow-hidden">
+        <aside className="fixed right-16 top-14 bottom-0 w-96 bg-background border-l border-border flex flex-col overflow-hidden z-40">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="font-semibold">

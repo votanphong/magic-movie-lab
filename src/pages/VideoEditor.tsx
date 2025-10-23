@@ -189,12 +189,10 @@ const VideoEditor = () => {
             onAddToPlayer={handleAddToPlayer}
           />
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-          <div className="flex-1 flex overflow-hidden min-h-0">
-            <EditorCanvas hasMedia={hasMedia} />
-            <EditingSidebar hasMedia={hasMedia} />
-          </div>
+          <EditorCanvas hasMedia={hasMedia} />
           <Timeline hasMedia={hasMedia} />
         </div>
+        <EditingSidebar hasMedia={hasMedia} />
       </div>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
