@@ -12,11 +12,11 @@ const VideoEditor = () => {
   const [hasMedia, setHasMedia] = useState(false); // Start with placeholder
 
   return (
-    <div className="h-screen flex flex-col bg-background overflow-hidden">
-      <EditorHeader />
+    <div className="h-screen flex bg-background overflow-hidden">
+      <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
       <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        <EditorHeader />
         <div className="flex-1 flex overflow-hidden min-h-0">
-          <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
           <MediaPanel isOpen={activeTab === "media"} hasMedia={hasMedia} />
           <EditorCanvas hasMedia={hasMedia} />
           <EditingSidebar hasMedia={hasMedia} />
