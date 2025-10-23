@@ -95,7 +95,7 @@ export function MediaPanel({ isOpen, hasMedia }: MediaPanelProps) {
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <div className="flex-1 h-full flex flex-col items-center justify-center p-6 text-center">
           <div className="mb-6 relative">
             <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center">
               <div className="absolute top-2 left-2 w-12 h-12 rounded-lg bg-white shadow-md flex items-center justify-center">
