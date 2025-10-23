@@ -114,16 +114,22 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
           <div className="space-y-3">
             {mediaFiles.map((file) => (
               <div key={file.id} className="relative group cursor-pointer">
-                <div className="aspect-video bg-gradient-to-br from-blue-900 to-red-900 rounded-lg overflow-hidden">
-                  {file.type === 'video' || file.type === 'image' ? (
+                <div className="aspect-video bg-muted rounded-lg overflow-hidden">
+                  {file.type === 'video' ? (
+                    <video 
+                      src={file.url}
+                      className="w-full h-full object-cover"
+                      preload="metadata"
+                    />
+                  ) : file.type === 'image' ? (
                     <img 
                       src={file.url} 
                       alt={file.name}
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Music className="h-12 w-12 text-white/50" />
+                    <div className="w-full h-full flex items-center justify-center bg-muted">
+                      <Music className="h-12 w-12 text-muted-foreground" />
                     </div>
                   )}
                 </div>
