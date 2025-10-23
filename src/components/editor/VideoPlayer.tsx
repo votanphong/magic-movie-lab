@@ -10,11 +10,15 @@ export function VideoPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
+    console.log('VideoPlayer: currentVideo changed:', currentVideo);
     if (currentVideo && videoRef.current) {
+      console.log('VideoPlayer: Creating object URL for video file');
       const videoUrl = URL.createObjectURL(currentVideo.file);
+      console.log('VideoPlayer: Setting video src:', videoUrl);
       videoRef.current.src = videoUrl;
       
       return () => {
+        console.log('VideoPlayer: Revoking object URL');
         URL.revokeObjectURL(videoUrl);
       };
     }
@@ -47,12 +51,15 @@ export function VideoPlayer() {
   };
 
   if (!currentVideo) {
+    console.log('VideoPlayer: No currentVideo, showing placeholder');
     return (
       <div className="w-full h-full bg-muted/20 flex items-center justify-center">
         <p className="text-muted-foreground">No video loaded</p>
       </div>
     );
   }
+  
+  console.log('VideoPlayer: Rendering video element');
 
   return (
     <video
