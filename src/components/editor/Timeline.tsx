@@ -102,26 +102,18 @@ export function Timeline({ hasMedia }: TimelineProps) {
                 )}
               </div>
               <div className="p-2">
-                <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
-                  {currentVideo && currentVideo.frames.length > 0 ? (
+                {currentVideo && currentVideo.frames.length > 0 ? (
+                  <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
                     <FrameStrip frames={currentVideo.frames} duration={currentVideo.duration} />
-                  ) : (
-                    <div className="absolute inset-0 flex">
-                      {Array.from({ length: 8 }).map((_, i) => (
-                        <div 
-                          key={i} 
-                          className="flex-1 bg-gradient-to-br from-blue-900 to-red-900 border-r border-primary/20"
-                          style={{
-                            backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
-                          }}
-                        />
-                      ))}
+                    <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                      {`${Math.floor(currentVideo.duration / 60)}m ${Math.floor(currentVideo.duration % 60)}s`}
                     </div>
-                  )}
-                  <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
-                    {currentVideo ? `${Math.floor(currentVideo.duration / 60)}m ${currentVideo.duration % 60}s` : '13m 04s'}
                   </div>
-                </div>
+                ) : (
+                  <div className="relative h-20 bg-muted/30 border-2 border-border rounded flex items-center justify-center">
+                    <span className="text-xs text-muted-foreground">Processing frames...</span>
+                  </div>
+                )}
               </div>
             </div>
           )}
