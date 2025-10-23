@@ -141,8 +141,10 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                   {file.type === 'video' ? (
                     <video 
                       src={file.url}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover pointer-events-none"
                       preload="metadata"
+                      muted
+                      playsInline
                     />
                   ) : file.type === 'image' ? (
                     <img 
