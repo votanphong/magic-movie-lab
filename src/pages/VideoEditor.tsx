@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 
 const VideoEditor = () => {
   const [activeTab, setActiveTab] = useState("media");
-  const [hasMedia, setHasMedia] = useState(true); // Set to true to show imported state
+  const [hasMedia, setHasMedia] = useState(false); // Start with placeholder
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
