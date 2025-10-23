@@ -25,9 +25,6 @@ export function EditorHeader() {
           defaultValue="Untitled video"
           className="bg-transparent border-0 focus:outline-none text-sm font-medium px-2 py-1 hover:bg-muted rounded"
         />
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Wand2 className="h-4 w-4" />
-        </Button>
       </div>
 
       <div className="flex-1 flex items-center gap-2">
