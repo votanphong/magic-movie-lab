@@ -9,9 +9,10 @@ import {
 
 interface MediaPanelProps {
   isOpen: boolean;
+  hasMedia: boolean;
 }
 
-export function MediaPanel({ isOpen }: MediaPanelProps) {
+export function MediaPanel({ isOpen, hasMedia }: MediaPanelProps) {
   if (!isOpen) return null;
 
   return (
@@ -69,24 +70,50 @@ export function MediaPanel({ isOpen }: MediaPanelProps) {
         </DropdownMenu>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-        <div className="mb-6 relative">
-          <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center">
-            <div className="absolute top-2 left-2 w-12 h-12 rounded-lg bg-white shadow-md flex items-center justify-center">
-              <Film className="h-6 w-6 text-orange-500" />
-            </div>
-            <div className="absolute top-8 right-2 w-10 h-10 rounded-lg bg-white shadow-md flex items-center justify-center">
-              <Music className="h-5 w-5 text-pink-500" />
-            </div>
-            <div className="absolute bottom-2 left-8 w-10 h-10 rounded-lg bg-white shadow-md flex items-center justify-center">
-              <ImageIcon className="h-5 w-5 text-blue-500" />
+      {hasMedia ? (
+        <div className="flex-1 overflow-auto p-4">
+          <div className="space-y-3">
+            {/* Sample imported video */}
+            <div className="relative group cursor-pointer">
+              <div className="aspect-video bg-gradient-to-br from-blue-900 to-red-900 rounded-lg overflow-hidden">
+                <div className="w-full h-full" style={{
+                  backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
+                }} />
+              </div>
+              <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                13:04
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <p className="text-xs text-muted-foreground truncate">
+                  2024-jason-rugolo-006-fe6ddf0f-...
+                </p>
+                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100">
+                  <span className="text-xs">×</span>
+                </Button>
+              </div>
             </div>
           </div>
         </div>
+      ) : (
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div className="mb-6 relative">
+            <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center">
+              <div className="absolute top-2 left-2 w-12 h-12 rounded-lg bg-white shadow-md flex items-center justify-center">
+                <Film className="h-6 w-6 text-orange-500" />
+              </div>
+              <div className="absolute top-8 right-2 w-10 h-10 rounded-lg bg-white shadow-md flex items-center justify-center">
+                <Music className="h-5 w-5 text-pink-500" />
+              </div>
+              <div className="absolute bottom-2 left-8 w-10 h-10 rounded-lg bg-white shadow-md flex items-center justify-center">
+                <ImageIcon className="h-5 w-5 text-blue-500" />
+              </div>
+            </div>
+          </div>
 
-        <h3 className="font-medium mb-2">Drag & drop media from your device to import</h3>
-        <p className="text-sm text-muted-foreground">Videos, audio, images, GIFs</p>
-      </div>
+          <h3 className="font-medium mb-2">Drag & drop media from your device to import</h3>
+          <p className="text-sm text-muted-foreground">Videos, audio, images, GIFs</p>
+        </div>
+      )}
     </aside>
   );
 }

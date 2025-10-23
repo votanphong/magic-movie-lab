@@ -1,53 +1,116 @@
-import { Play, SkipBack, Volume2, Maximize2, Plus } from "lucide-react";
+import { Play, SkipBack, Volume2, Maximize2, Plus, Music, Type, AlertCircle, ZoomIn, ZoomOut, Maximize, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
-export function Timeline() {
+interface TimelineProps {
+  hasMedia: boolean;
+}
+
+export function Timeline({ hasMedia }: TimelineProps) {
   return (
-    <div className="h-48 border-t border-border bg-background flex flex-col">
-      <div className="flex items-center gap-2 px-4 py-2 border-b border-border">
+    <div className="h-64 border-t border-border bg-background flex flex-col">
+      {/* Playback controls */}
+      <div className="flex items-center justify-center gap-4 py-3 border-b border-border">
         <Button variant="ghost" size="icon" className="h-8 w-8">
           <SkipBack className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Play className="h-4 w-4" />
+        <Button variant="default" size="icon" className="h-10 w-10 rounded-full bg-primary hover:bg-primary/90">
+          <Play className="h-5 w-5 fill-white" />
         </Button>
-        
-        <div className="flex-1 flex items-center gap-2 px-4">
-          <span className="text-xs text-muted-foreground">0:00</span>
-          <div className="flex-1 h-1 bg-muted rounded-full">
-            <div className="h-full w-0 bg-primary rounded-full"></div>
-          </div>
-          <span className="text-xs text-muted-foreground">0:00</span>
-        </div>
-
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Volume2 className="h-4 w-4" />
-        </Button>
-        <div className="w-20">
-          <Slider defaultValue={[80]} max={100} step={1} />
-        </div>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Maximize2 className="h-4 w-4" />
-        </Button>
+        <span className="text-sm font-medium min-w-[80px] text-center">
+          {hasMedia ? "13:04 / 13:04" : "0:00 / 0:00"}
+        </span>
       </div>
 
-      <div className="flex-1 bg-muted/50 p-4 overflow-auto">
-        <div className="flex items-center gap-2 mb-2">
-          <Button variant="outline" size="sm" className="h-7 gap-1">
-            <Plus className="h-3 w-3" />
-            <span className="text-xs">Add track</span>
+      {/* Timeline tracks */}
+      <div className="flex-1 overflow-auto">
+        <div className="min-w-full p-4">
+          {/* Timeline ruler */}
+          <div className="relative h-6 mb-2 bg-muted/50 rounded">
+            <div className="absolute inset-0 flex items-center justify-between px-2 text-xs text-muted-foreground">
+              {[0, 2, 4, 6, 8, 10, 12].map((time) => (
+                <span key={time}>{time}:00</span>
+              ))}
+            </div>
+            {hasMedia && (
+              <div className="absolute top-0 right-0 bottom-0 w-1 bg-primary">
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-primary rounded-full" />
+              </div>
+            )}
+          </div>
+
+          {/* Video track */}
+          {hasMedia && (
+            <div className="mb-2 bg-background border border-border rounded-lg overflow-hidden">
+              <div className="flex items-center gap-2 px-3 py-1 bg-muted/50">
+                <Button variant="ghost" size="icon" className="h-6 w-6">
+                  <Sparkles className="h-3 w-3" />
+                </Button>
+                <span className="text-xs font-medium">Video</span>
+              </div>
+              <div className="p-2">
+                <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
+                  {/* Video thumbnail strip */}
+                  <div className="absolute inset-0 flex">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div 
+                        key={i} 
+                        className="flex-1 bg-gradient-to-br from-blue-900 to-red-900 border-r border-primary/20"
+                        style={{
+                          backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
+                        }}
+                      />
+                    ))}
+                  </div>
+                  {/* Duration badge */}
+                  <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                    13m 04s
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Add text track */}
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start h-10 mb-2 text-muted-foreground hover:bg-muted/50"
+          >
+            <Type className="h-4 w-4 mr-2" />
+            <span className="text-sm">+ Add text</span>
+          </Button>
+
+          {/* Add audio track */}
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start h-10 text-muted-foreground hover:bg-muted/50"
+          >
+            <Music className="h-4 w-4 mr-2" />
+            <span className="text-sm">+ Add audio</span>
           </Button>
         </div>
-        
-        <div className="space-y-2">
-          {/* Timeline tracks placeholder */}
-          <div className="h-12 bg-background border border-border rounded flex items-center px-2">
-            <span className="text-xs text-muted-foreground">Video track 1</span>
-          </div>
-          <div className="h-12 bg-background border border-border rounded flex items-center px-2">
-            <span className="text-xs text-muted-foreground">Audio track 1</span>
-          </div>
+      </div>
+
+      {/* Bottom toolbar */}
+      <div className="flex items-center justify-between px-4 py-2 border-t border-border">
+        <Alert className="flex-1 mr-4 py-1 px-3 bg-transparent border-0">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs ml-2">
+            Your media isn't backed up
+          </AlertDescription>
+        </Alert>
+
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8">
+            <ZoomOut className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8">
+            <ZoomIn className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Maximize className="h-4 w-4" />
+          </Button>
         </div>
       </div>
     </div>
