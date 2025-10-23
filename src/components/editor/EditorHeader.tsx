@@ -1,6 +1,7 @@
 import { Undo2, Redo2, Wand2, Bell, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Link } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,12 +12,12 @@ import {
 export function EditorHeader() {
   return (
     <header className="h-14 border-b border-border flex items-center px-4 gap-4 bg-background">
-      <div className="flex items-center gap-3">
+      <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer">
         <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-purple-700 rounded flex items-center justify-center">
           <span className="text-white font-bold text-sm">V</span>
         </div>
         <span className="text-sm font-medium">VideoAI</span>
-      </div>
+      </Link>
 
       <div className="flex items-center gap-2 px-4">
         <input
