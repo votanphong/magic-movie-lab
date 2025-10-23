@@ -9,9 +9,9 @@ const VideoEditor = () => {
   const [activeTab, setActiveTab] = useState("media");
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <div className="h-screen flex flex-col bg-background overflow-hidden">
       <EditorHeader />
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-h-0">
         <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
         <MediaPanel isOpen={activeTab === "media"} />
         <EditorCanvas />

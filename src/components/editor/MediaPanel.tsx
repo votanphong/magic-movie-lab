@@ -15,8 +15,8 @@ export function MediaPanel({ isOpen }: MediaPanelProps) {
   if (!isOpen) return null;
 
   return (
-    <aside className="w-80 bg-background border-r border-border flex flex-col">
-      <div className="p-4 border-b border-border">
+    <aside className="w-80 bg-background border-r border-border flex flex-col overflow-hidden">
+      <div className="p-4 border-b border-border flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-semibold">Your media</h2>
           <Button variant="ghost" size="icon" className="h-6 w-6">
