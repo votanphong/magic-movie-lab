@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { EditorHeader } from "@/components/editor/EditorHeader";
 import { EditorSidebar } from "@/components/editor/EditorSidebar";
 import { MediaPanel } from "@/components/editor/MediaPanel";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { Timeline } from "@/components/editor/Timeline";
 import { EditingSidebar } from "@/components/editor/EditingSidebar";
-import { saveMediaFile, getAllMediaFiles, deleteMediaFile, type StoredMediaFile } from "@/lib/mediaDB";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,149 +16,61 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-
-interface MediaFile {
-  id: string;
-  name: string;
-  url: string;
-  duration?: string;
-  type: 'video' | 'audio' | 'image';
-}
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  loadMediaFromDB,
+  uploadMediaFiles,
+  duplicateMediaFile,
+  deleteMedia,
+} from "@/store/mediaSlice";
+import {
+  setActiveTab,
+  setActiveEditingPanel,
+  openDeleteDialog,
+  closeDeleteDialog,
+} from "@/store/editorSlice";
 
 const VideoEditor = () => {
-  const [activeTab, setActiveTab] = useState("media");
-  const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [mediaToDelete, setMediaToDelete] = useState<string | null>(null);
-  const [activeEditingPanel, setActiveEditingPanel] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
   const { toast } = useToast();
+  
+  const mediaFiles = useAppSelector((state) => state.media.files);
+  const activeTab = useAppSelector((state) => state.editor.activeTab);
+  const activeEditingPanel = useAppSelector((state) => state.editor.activeEditingPanel);
+  const deleteDialogOpen = useAppSelector((state) => state.editor.deleteDialogOpen);
+  const mediaToDelete = useAppSelector((state) => state.editor.mediaToDelete);
 
   useEffect(() => {
-    loadMediaFromDB();
-  }, []);
-
-  const loadMediaFromDB = async () => {
-    try {
-      const storedFiles = await getAllMediaFiles();
-      const loadedFiles: MediaFile[] = storedFiles.map(file => ({
-        id: file.id,
-        name: file.name,
-        type: file.type,
-        duration: file.duration,
-        url: URL.createObjectURL(file.blob)
-      }));
-      setMediaFiles(loadedFiles);
-    } catch (error) {
-      console.error('Failed to load media from DB:', error);
-    }
-  };
+    dispatch(loadMediaFromDB() as any);
+  }, [dispatch]);
 
   const handleMediaUpload = async (files: FileList) => {
-    const newFiles: MediaFile[] = [];
-    
-    for (const file of Array.from(files)) {
-      const type = file.type.startsWith('video/') ? 'video' 
-                 : file.type.startsWith('audio/') ? 'audio' 
-                 : 'image';
-      
-      const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const url = URL.createObjectURL(file);
-      
-      const mediaFile: MediaFile = {
-        id,
-        name: file.name,
-        url,
-        type,
-        duration: type === 'video' ? '0:00' : undefined
-      };
-      
-      const storedFile: StoredMediaFile = {
-        id,
-        name: file.name,
-        type,
-        duration: mediaFile.duration,
-        blob: file
-      };
-      
-      try {
-        await saveMediaFile(storedFile);
-        newFiles.push(mediaFile);
-      } catch (error) {
-        console.error('Failed to save media to DB:', error);
-      }
-    }
-    
-    setMediaFiles(prev => [...prev, ...newFiles]);
+    await dispatch(uploadMediaFiles(files) as any);
   };
 
   const handleMediaRemove = (id: string) => {
-    setMediaToDelete(id);
-    setDeleteDialogOpen(true);
+    dispatch(openDeleteDialog(id));
   };
 
   const confirmDelete = async () => {
     if (!mediaToDelete) return;
     
-    setMediaFiles(prev => {
-      const fileToRemove = prev.find(f => f.id === mediaToDelete);
-      if (fileToRemove) {
-        URL.revokeObjectURL(fileToRemove.url);
-      }
-      return prev.filter(f => f.id !== mediaToDelete);
+    await dispatch(deleteMedia(mediaToDelete) as any);
+    dispatch(closeDeleteDialog());
+    
+    toast({
+      title: "Media deleted",
+      description: "The media file has been removed.",
     });
-    
-    try {
-      await deleteMediaFile(mediaToDelete);
-      toast({
-        title: "Media deleted",
-        description: "The media file has been removed.",
-      });
-    } catch (error) {
-      console.error('Failed to delete media from DB:', error);
-    }
-    
-    setDeleteDialogOpen(false);
-    setMediaToDelete(null);
   };
 
   const handleMediaDuplicate = async (id: string) => {
-    const fileToDuplicate = mediaFiles.find(f => f.id === id);
-    if (!fileToDuplicate) return;
-
-    try {
-      const storedFiles = await getAllMediaFiles();
-      const storedFile = storedFiles.find(f => f.id === id);
-      if (!storedFile) return;
-
-      const newId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const newUrl = URL.createObjectURL(storedFile.blob);
-      
-      const newMediaFile: MediaFile = {
-        id: newId,
-        name: `${fileToDuplicate.name} (copy)`,
-        url: newUrl,
-        type: fileToDuplicate.type,
-        duration: fileToDuplicate.duration
-      };
-      
-      const newStoredFile: StoredMediaFile = {
-        id: newId,
-        name: newMediaFile.name,
-        type: newMediaFile.type,
-        duration: newMediaFile.duration,
-        blob: storedFile.blob
-      };
-      
-      await saveMediaFile(newStoredFile);
-      setMediaFiles(prev => [...prev, newMediaFile]);
-      
-      toast({
-        title: "Media duplicated",
-        description: "A copy has been created.",
-      });
-    } catch (error) {
-      console.error('Failed to duplicate media:', error);
-    }
+    await dispatch(duplicateMediaFile(id) as any);
+    
+    toast({
+      title: "Media duplicated",
+      description: "A copy has been created.",
+    });
   };
 
   const handleAddToPlayer = (id: string) => {
@@ -178,17 +89,20 @@ const VideoEditor = () => {
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       <EditorHeader />
       <div className="flex-1 flex overflow-hidden min-h-0">
-        <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
-          <MediaPanel 
-            isOpen={activeTab === "media"} 
-            hasMedia={hasMedia} 
-            onClose={() => setActiveTab("")}
-            mediaFiles={mediaFiles}
-            onMediaUpload={handleMediaUpload}
-            onMediaRemove={handleMediaRemove}
-            onMediaDuplicate={handleMediaDuplicate}
-            onAddToPlayer={handleAddToPlayer}
-          />
+        <EditorSidebar 
+          activeTab={activeTab} 
+          onTabChange={(tab) => dispatch(setActiveTab(tab))} 
+        />
+        <MediaPanel 
+          isOpen={activeTab === "media"} 
+          hasMedia={hasMedia} 
+          onClose={() => dispatch(setActiveTab(""))}
+          mediaFiles={mediaFiles}
+          onMediaUpload={handleMediaUpload}
+          onMediaRemove={handleMediaRemove}
+          onMediaDuplicate={handleMediaDuplicate}
+          onAddToPlayer={handleAddToPlayer}
+        />
         <div className={`flex-1 flex flex-col overflow-hidden min-h-0 transition-all duration-300 ${activeEditingPanel ? 'mr-96' : 'mr-16'}`}>
           <EditorCanvas hasMedia={hasMedia} />
           <Timeline hasMedia={hasMedia} />
@@ -196,11 +110,11 @@ const VideoEditor = () => {
         <EditingSidebar 
           hasMedia={hasMedia} 
           activePanel={activeEditingPanel}
-          onPanelChange={setActiveEditingPanel}
+          onPanelChange={(panel) => dispatch(setActiveEditingPanel(panel))}
         />
       </div>
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <AlertDialog open={deleteDialogOpen} onOpenChange={(open) => !open && dispatch(closeDeleteDialog())}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete media file?</AlertDialogTitle>
