@@ -16,7 +16,7 @@ const VideoEditor = () => {
       <EditorHeader />
       <div className="flex-1 flex overflow-hidden min-h-0">
         <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
-        <MediaPanel isOpen={activeTab === "media"} hasMedia={hasMedia} />
+        <MediaPanel isOpen={activeTab === "media"} hasMedia={hasMedia} onClose={() => setActiveTab("")} />
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           <div className="flex-1 flex overflow-hidden min-h-0">
             <EditorCanvas hasMedia={hasMedia} />

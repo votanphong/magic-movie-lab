@@ -1,4 +1,4 @@
-import { Upload, Music, Image as ImageIcon, Film, ChevronDown } from "lucide-react";
+import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,9 +10,10 @@ import {
 interface MediaPanelProps {
   isOpen: boolean;
   hasMedia: boolean;
+  onClose: () => void;
 }
 
-export function MediaPanel({ isOpen, hasMedia }: MediaPanelProps) {
+export function MediaPanel({ isOpen, hasMedia, onClose }: MediaPanelProps) {
   if (!isOpen) return null;
 
   return (
@@ -20,8 +21,8 @@ export function MediaPanel({ isOpen, hasMedia }: MediaPanelProps) {
       <div className="p-4 border-b border-border flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-semibold">Your media</h2>
-          <Button variant="ghost" size="icon" className="h-6 w-6">
-            <Upload className="h-4 w-4" />
+          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
+            <ChevronLeft className="h-4 w-4" />
           </Button>
         </div>
 
