@@ -8,8 +8,11 @@ export function TopHeader() {
   return (
     <header className="h-14 border-b border-border flex items-center px-4 gap-4 bg-background sticky top-0 z-50">
       <div className="flex items-center gap-3">
-        <SidebarTrigger />
-        <h1 className="text-lg font-bold text-primary">VideoAI</h1>
+        <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-purple-700 rounded flex items-center justify-center">
+          <span className="text-white font-bold text-sm">V</span>
+        </div>
+        <h1 className="text-lg font-semibold">Clipchamp</h1>
+        <SidebarTrigger className="ml-2" />
       </div>
 
       <div className="flex-1 max-w-2xl mx-auto">

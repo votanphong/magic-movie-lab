@@ -29,11 +29,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar className="border-r border-border">
-      <SidebarContent>
-        <div className="px-6 py-4">
-          <h1 className="text-xl font-bold text-primary">VideoAI</h1>
-        </div>
-        
+      <SidebarContent className="pt-4">
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>

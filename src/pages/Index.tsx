@@ -31,10 +31,10 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="max-w-7xl mx-auto px-6 py-8 space-y-12">
+      <main className="max-w-[1400px] mx-auto px-8 py-8 space-y-10">
         {/* Welcome Section */}
         <div className="space-y-6">
-          <h1 className="text-3xl font-bold">Good to see you again</h1>
+          <h1 className="text-2xl font-semibold">Good to see you again</h1>
           
           <div className="grid md:grid-cols-2 gap-4">
             <HeroCard
@@ -55,8 +55,8 @@ const Index = () => {
         </div>
 
         {/* Quick Features Section */}
-        <div className="space-y-6">
-          <h2 className="text-2xl font-semibold">Get started with these easy edits</h2>
+        <div className="space-y-6 bg-muted/20 rounded-xl p-8">
+          <h2 className="text-xl font-semibold">Get started with these easy edits</h2>
           
           <div className="grid md:grid-cols-2 gap-6">
             <FeatureCard
@@ -77,7 +77,7 @@ const Index = () => {
         {/* Templates Section */}
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">Get inspired with a template</h2>
+            <h2 className="text-xl font-semibold">Get inspired with a template</h2>
             <Button variant="link" className="text-primary">
               All templates
             </Button>
@@ -99,7 +99,7 @@ const Index = () => {
         {/* Your Videos Section */}
         <div className="space-y-6 pb-12">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">Your videos</h2>
+            <h2 className="text-xl font-semibold">Your videos</h2>
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
