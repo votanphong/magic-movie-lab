@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Subtitles } from 'lucide-react';
 
 export function VideoPlayer() {
-  const { currentVideo } = useSelector((state: RootState) => state.editor);
+  const { currentVideo, isPlaying } = useSelector((state: RootState) => state.editor);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showSubtitles, setShowSubtitles] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
@@ -35,7 +35,15 @@ export function VideoPlayer() {
     }
   }, [currentVideo]);
 
-
+  useEffect(() => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.play();
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  }, [isPlaying]);
 
   if (!currentVideo) {
     console.log('VideoPlayer: No currentVideo, showing placeholder');
