@@ -76,8 +76,16 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
       </TooltipProvider>
 
       {activePanel && (
-        <aside className="fixed right-16 top-14 bottom-0 w-96 bg-background border-l border-border flex flex-col overflow-hidden z-40">
+        <aside className="fixed right-16 top-14 bottom-0 w-80 bg-background border-l border-border flex flex-col overflow-hidden z-40">
           <div className="p-4 border-b border-border flex items-center justify-between">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-8 w-8"
+              onClick={() => setActivePanel(null)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
             <div className="flex items-center gap-2">
               <h2 className="font-semibold">
                 {editingTools.find(t => t.id === activePanel)?.label}
@@ -86,14 +94,6 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
                 <Badge variant="secondary" className="text-xs">1</Badge>
               )}
             </div>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-8 w-8"
-              onClick={() => setActivePanel(null)}
-            >
-              <X className="h-4 w-4" />
-            </Button>
           </div>
 
           <div className="flex-1 overflow-auto p-4">
