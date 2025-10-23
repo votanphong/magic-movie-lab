@@ -25,9 +25,9 @@ function AppContent() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen w-full">
-      <TopHeader />
-      <SidebarProvider>
+    <SidebarProvider>
+      <div className="flex flex-col min-h-screen w-full">
+        <TopHeader />
         <div className="flex flex-1 w-full">
           <AppSidebar />
           <div className="flex-1">
@@ -38,8 +38,8 @@ function AppContent() {
             </Routes>
           </div>
         </div>
-      </SidebarProvider>
-    </div>
+      </div>
+    </SidebarProvider>
   );
 }
 
