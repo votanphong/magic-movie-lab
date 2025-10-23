@@ -1,5 +1,6 @@
-import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft } from "lucide-react";
+import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useRef } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,13 +12,50 @@ interface MediaPanelProps {
   isOpen: boolean;
   hasMedia: boolean;
   onClose: () => void;
+  mediaFiles: MediaFile[];
+  onMediaUpload: (files: FileList) => void;
+  onMediaRemove: (id: string) => void;
 }
 
-export function MediaPanel({ isOpen, hasMedia, onClose }: MediaPanelProps) {
+interface MediaFile {
+  id: string;
+  name: string;
+  url: string;
+  duration?: string;
+  type: 'video' | 'audio' | 'image';
+}
+
+export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUpload, onMediaRemove }: MediaPanelProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleBrowseFiles = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      onMediaUpload(files);
+    }
+    // Reset input so the same file can be selected again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
   if (!isOpen) return null;
 
   return (
     <aside className="w-80 bg-background border-r border-border flex flex-col overflow-hidden">
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*,audio/*,image/*"
+        multiple
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      
       <div className="p-4 border-b border-border flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-semibold">Your media</h2>
@@ -34,7 +72,7 @@ export function MediaPanel({ isOpen, hasMedia, onClose }: MediaPanelProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-72 bg-popover">
-            <DropdownMenuItem className="py-3 cursor-pointer">
+            <DropdownMenuItem className="py-3 cursor-pointer" onClick={handleBrowseFiles}>
               <Upload className="h-4 w-4 mr-3" />
               Browse files
             </DropdownMenuItem>
@@ -74,25 +112,41 @@ export function MediaPanel({ isOpen, hasMedia, onClose }: MediaPanelProps) {
       {hasMedia ? (
         <div className="flex-1 overflow-auto p-4">
           <div className="space-y-3">
-            {/* Sample imported video */}
-            <div className="relative group cursor-pointer">
-              <div className="aspect-video bg-gradient-to-br from-blue-900 to-red-900 rounded-lg overflow-hidden">
-                <div className="w-full h-full" style={{
-                  backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
-                }} />
+            {mediaFiles.map((file) => (
+              <div key={file.id} className="relative group cursor-pointer">
+                <div className="aspect-video bg-gradient-to-br from-blue-900 to-red-900 rounded-lg overflow-hidden">
+                  {file.type === 'video' || file.type === 'image' ? (
+                    <img 
+                      src={file.url} 
+                      alt={file.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Music className="h-12 w-12 text-white/50" />
+                    </div>
+                  )}
+                </div>
+                {file.duration && (
+                  <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                    {file.duration}
+                  </div>
+                )}
+                <div className="mt-2 flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground truncate flex-1">
+                    {file.name}
+                  </p>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100"
+                    onClick={() => onMediaRemove(file.id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
-              <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
-                13:04
-              </div>
-              <div className="mt-2 flex items-center justify-between">
-                <p className="text-xs text-muted-foreground truncate">
-                  2024-jason-rugolo-006-fe6ddf0f-...
-                </p>
-                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100">
-                  <span className="text-xs">×</span>
-                </Button>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       ) : (
