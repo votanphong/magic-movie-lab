@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { 
   MessageSquare, 
   Volume2, 
@@ -21,6 +20,8 @@ import {
 
 interface EditingSidebarProps {
   hasMedia: boolean;
+  activePanel: string | null;
+  onPanelChange: (panel: string | null) => void;
 }
 
 const editingTools = [
@@ -33,9 +34,7 @@ const editingTools = [
   { id: "speed", label: "Speed", icon: Gauge },
 ];
 
-export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
-  const [activePanel, setActivePanel] = useState<string | null>(null);
-
+export function EditingSidebar({ hasMedia, activePanel, onPanelChange }: EditingSidebarProps) {
   if (!hasMedia) return null;
 
   return (
@@ -55,7 +54,7 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
                     className={`h-12 w-12 flex flex-col gap-1 relative ${
                       isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"
                     }`}
-                    onClick={() => setActivePanel(isActive ? null : tool.id)}
+                    onClick={() => onPanelChange(isActive ? null : tool.id)}
                   >
                     <Icon className="h-5 w-5" />
                     {tool.badge && (
@@ -82,7 +81,7 @@ export function EditingSidebar({ hasMedia }: EditingSidebarProps) {
               variant="ghost" 
               size="icon" 
               className="h-8 w-8"
-              onClick={() => setActivePanel(null)}
+              onClick={() => onPanelChange(null)}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

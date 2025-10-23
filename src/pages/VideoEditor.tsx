@@ -31,6 +31,7 @@ const VideoEditor = () => {
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [mediaToDelete, setMediaToDelete] = useState<string | null>(null);
+  const [activeEditingPanel, setActiveEditingPanel] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -188,11 +189,15 @@ const VideoEditor = () => {
             onMediaDuplicate={handleMediaDuplicate}
             onAddToPlayer={handleAddToPlayer}
           />
-        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        <div className={`flex-1 flex flex-col overflow-hidden min-h-0 transition-all duration-300 ${activeEditingPanel ? 'mr-96' : 'mr-16'}`}>
           <EditorCanvas hasMedia={hasMedia} />
           <Timeline hasMedia={hasMedia} />
         </div>
-        <EditingSidebar hasMedia={hasMedia} />
+        <EditingSidebar 
+          hasMedia={hasMedia} 
+          activePanel={activeEditingPanel}
+          onPanelChange={setActiveEditingPanel}
+        />
       </div>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
