@@ -1,4 +1,5 @@
 import { Plus, Sparkles, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HeroCard } from "@/components/HeroCard";
@@ -10,6 +11,7 @@ import ttsFeature from "@/assets/tts-feature.jpg";
 
 const Index = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const handleFeatureClick = (feature: string) => {
     toast({
@@ -40,7 +42,7 @@ const Index = () => {
               description="Start from scratch"
               icon={Plus}
               gradient="purple"
-              onClick={() => handleFeatureClick("Create Video")}
+              onClick={() => navigate("/editor")}
             />
             <HeroCard
               title="Create a video with AI"
