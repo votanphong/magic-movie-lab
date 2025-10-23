@@ -14,23 +14,15 @@ const VideoEditor = () => {
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       <EditorHeader />
-      <div className="flex-1 flex overflow-hidden min-h-0">
-        <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
-        <MediaPanel isOpen={activeTab === "media"} hasMedia={hasMedia} />
-        <EditorCanvas hasMedia={hasMedia} />
-        <EditingSidebar hasMedia={hasMedia} />
+      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        <div className="flex-1 flex overflow-hidden min-h-0">
+          <EditorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+          <MediaPanel isOpen={activeTab === "media"} hasMedia={hasMedia} />
+          <EditorCanvas hasMedia={hasMedia} />
+          <EditingSidebar hasMedia={hasMedia} />
+        </div>
+        <Timeline hasMedia={hasMedia} />
       </div>
-      <Timeline hasMedia={hasMedia} />
-      
-      {/* Toggle button for testing - remove in production */}
-      <Button
-        className="fixed bottom-4 right-4 z-50"
-        onClick={() => setHasMedia(!hasMedia)}
-        variant="outline"
-        size="sm"
-      >
-        {hasMedia ? "Clear Media" : "Import Media"}
-      </Button>
     </div>
   );
 };
