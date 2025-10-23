@@ -1,6 +1,6 @@
-import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, X } from "lucide-react";
+import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, MoreVertical, Plus, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useRef } from "react";
+import { useRef, useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,8 @@ interface MediaPanelProps {
   mediaFiles: MediaFile[];
   onMediaUpload: (files: FileList) => void;
   onMediaRemove: (id: string) => void;
+  onMediaDuplicate: (id: string) => void;
+  onAddToPlayer: (id: string) => void;
 }
 
 interface MediaFile {
@@ -25,8 +27,9 @@ interface MediaFile {
   type: 'video' | 'audio' | 'image';
 }
 
-export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUpload, onMediaRemove }: MediaPanelProps) {
+export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUpload, onMediaRemove, onMediaDuplicate, onAddToPlayer }: MediaPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [durations, setDurations] = useState<Record<string, string>>({});
 
   const handleBrowseFiles = () => {
     fileInputRef.current?.click();
@@ -42,6 +45,26 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
       fileInputRef.current.value = '';
     }
   };
+
+  useEffect(() => {
+    mediaFiles.forEach((file) => {
+      if (file.type === 'video' && !durations[file.id]) {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+          const duration = Math.floor(video.duration);
+          const minutes = Math.floor(duration / 60);
+          const seconds = duration % 60;
+          setDurations(prev => ({
+            ...prev,
+            [file.id]: `${minutes}:${seconds.toString().padStart(2, '0')}`
+          }));
+        };
+        video.src = file.url;
+      }
+    });
+  }, [mediaFiles]);
+
   if (!isOpen) return null;
 
   return (
@@ -113,7 +136,7 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
         <div className="flex-1 overflow-auto p-4">
           <div className="space-y-3">
             {mediaFiles.map((file) => (
-              <div key={file.id} className="relative group cursor-pointer">
+              <div key={file.id} className="relative group">
                 <div className="aspect-video bg-muted rounded-lg overflow-hidden">
                   {file.type === 'video' ? (
                     <video 
@@ -132,24 +155,52 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                       <Music className="h-12 w-12 text-muted-foreground" />
                     </div>
                   )}
-                </div>
-                {file.duration && (
-                  <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
-                    {file.duration}
+                  
+                  {/* Duration - bottom left */}
+                  {(file.type === 'video' && durations[file.id]) && (
+                    <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                      {durations[file.id]}
+                    </div>
+                  )}
+                  
+                  {/* More options - top right */}
+                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="secondary" size="icon" className="h-7 w-7 bg-black/70 hover:bg-black/90">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="bg-popover">
+                        <DropdownMenuItem onClick={() => onMediaDuplicate(file.id)} className="cursor-pointer">
+                          <Copy className="h-4 w-4 mr-2" />
+                          Duplicate
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onMediaRemove(file.id)} className="cursor-pointer text-destructive">
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
-                )}
-                <div className="mt-2 flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground truncate flex-1">
+                  
+                  {/* Add to player - bottom right */}
+                  <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button 
+                      variant="secondary" 
+                      size="icon" 
+                      className="h-7 w-7 bg-black/70 hover:bg-black/90"
+                      onClick={() => onAddToPlayer(file.id)}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                
+                <div className="mt-2">
+                  <p className="text-xs text-muted-foreground truncate">
                     {file.name}
                   </p>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-6 w-6 opacity-0 group-hover:opacity-100"
-                    onClick={() => onMediaRemove(file.id)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
             ))}

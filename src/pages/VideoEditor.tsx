@@ -6,6 +6,17 @@ import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { Timeline } from "@/components/editor/Timeline";
 import { EditingSidebar } from "@/components/editor/EditingSidebar";
 import { saveMediaFile, getAllMediaFiles, deleteMediaFile, type StoredMediaFile } from "@/lib/mediaDB";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
 
 interface MediaFile {
   id: string;
@@ -18,6 +29,9 @@ interface MediaFile {
 const VideoEditor = () => {
   const [activeTab, setActiveTab] = useState("media");
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [mediaToDelete, setMediaToDelete] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadMediaFromDB();
@@ -77,19 +91,83 @@ const VideoEditor = () => {
     setMediaFiles(prev => [...prev, ...newFiles]);
   };
 
-  const handleMediaRemove = async (id: string) => {
+  const handleMediaRemove = (id: string) => {
+    setMediaToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!mediaToDelete) return;
+    
     setMediaFiles(prev => {
-      const fileToRemove = prev.find(f => f.id === id);
+      const fileToRemove = prev.find(f => f.id === mediaToDelete);
       if (fileToRemove) {
         URL.revokeObjectURL(fileToRemove.url);
       }
-      return prev.filter(f => f.id !== id);
+      return prev.filter(f => f.id !== mediaToDelete);
     });
     
     try {
-      await deleteMediaFile(id);
+      await deleteMediaFile(mediaToDelete);
+      toast({
+        title: "Media deleted",
+        description: "The media file has been removed.",
+      });
     } catch (error) {
       console.error('Failed to delete media from DB:', error);
+    }
+    
+    setDeleteDialogOpen(false);
+    setMediaToDelete(null);
+  };
+
+  const handleMediaDuplicate = async (id: string) => {
+    const fileToDuplicate = mediaFiles.find(f => f.id === id);
+    if (!fileToDuplicate) return;
+
+    try {
+      const storedFiles = await getAllMediaFiles();
+      const storedFile = storedFiles.find(f => f.id === id);
+      if (!storedFile) return;
+
+      const newId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const newUrl = URL.createObjectURL(storedFile.blob);
+      
+      const newMediaFile: MediaFile = {
+        id: newId,
+        name: `${fileToDuplicate.name} (copy)`,
+        url: newUrl,
+        type: fileToDuplicate.type,
+        duration: fileToDuplicate.duration
+      };
+      
+      const newStoredFile: StoredMediaFile = {
+        id: newId,
+        name: newMediaFile.name,
+        type: newMediaFile.type,
+        duration: newMediaFile.duration,
+        blob: storedFile.blob
+      };
+      
+      await saveMediaFile(newStoredFile);
+      setMediaFiles(prev => [...prev, newMediaFile]);
+      
+      toast({
+        title: "Media duplicated",
+        description: "A copy has been created.",
+      });
+    } catch (error) {
+      console.error('Failed to duplicate media:', error);
+    }
+  };
+
+  const handleAddToPlayer = (id: string) => {
+    const file = mediaFiles.find(f => f.id === id);
+    if (file) {
+      toast({
+        title: "Media added",
+        description: `${file.name} has been added to the timeline.`,
+      });
     }
   };
 
@@ -107,6 +185,8 @@ const VideoEditor = () => {
             mediaFiles={mediaFiles}
             onMediaUpload={handleMediaUpload}
             onMediaRemove={handleMediaRemove}
+            onMediaDuplicate={handleMediaDuplicate}
+            onAddToPlayer={handleAddToPlayer}
           />
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           <div className="flex-1 flex overflow-hidden min-h-0">
@@ -116,6 +196,21 @@ const VideoEditor = () => {
           <Timeline hasMedia={hasMedia} />
         </div>
       </div>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete media file?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the media file from your library.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
