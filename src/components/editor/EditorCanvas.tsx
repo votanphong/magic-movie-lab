@@ -7,7 +7,7 @@ interface EditorCanvasProps {
 
 export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
   return (
-    <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden">
+    <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden min-w-0">
       <div className="flex items-center justify-center gap-2 py-2 border-b border-border flex-shrink-0">
         <Button variant="outline" size="sm" className="gap-2 h-8">
           <span className="text-sm">Size</span>
@@ -21,7 +21,7 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
       </div>
 
       <div className="flex-1 flex items-center justify-center p-8 overflow-hidden">
-        <div className="relative w-full max-w-4xl aspect-video">
+        <div className="relative" style={{ width: '960px', maxWidth: '90%', aspectRatio: '16/9' }}>
           <div className="relative w-full h-full bg-black rounded-lg shadow-2xl group">
             {/* Video canvas placeholder */}
             <div className="absolute inset-0 flex items-center justify-center">
