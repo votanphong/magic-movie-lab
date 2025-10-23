@@ -8,19 +8,20 @@ interface EditorCanvasProps {
 export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
   return (
     <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden min-w-0">
-      <div className="flex items-center justify-center gap-2 py-2 border-b border-border flex-shrink-0">
-        <Button variant="outline" size="sm" className="gap-2 h-8">
-          <span className="text-sm">Size</span>
-        </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Eye className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Maximize2 className="h-4 w-4" />
-        </Button>
-      </div>
+      <div className="flex-1 flex items-center justify-center p-8 overflow-hidden relative">
+        {/* Floating control bar */}
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-background/95 backdrop-blur-sm rounded-lg shadow-lg border border-border px-3 py-2 z-10">
+          <Button variant="outline" size="sm" className="gap-2 h-8">
+            <span className="text-sm">Size</span>
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Eye className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Maximize2 className="h-4 w-4" />
+          </Button>
+        </div>
 
-      <div className="flex-1 flex items-center justify-center p-8 overflow-hidden">
         <div className="relative flex-shrink-0" style={{ width: 'min(960px, 90vw)', aspectRatio: '16/9' }}>
           <div className="absolute inset-0 bg-black rounded-lg shadow-2xl group">
             {/* Video canvas placeholder */}
