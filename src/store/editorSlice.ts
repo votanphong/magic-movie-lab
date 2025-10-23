@@ -8,7 +8,8 @@ interface TranscriptSegment {
 }
 
 interface VideoFile {
-  file: File;
+  videoUrl: string;
+  fileName: string;
   frames: string[];
   duration: number;
   transcript?: {

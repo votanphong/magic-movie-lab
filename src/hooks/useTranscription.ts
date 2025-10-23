@@ -20,9 +20,14 @@ export const useTranscription = () => {
     try {
       dispatch(setTranscribing(true));
       
+      // Fetch the blob from the video URL
+      const response = await fetch(currentVideo.videoUrl);
+      const videoBlob = await response.blob();
+      const videoFile = new File([videoBlob], currentVideo.fileName, { type: videoBlob.type });
+      
       const { ffmpegService } = await import('@/services/ffmpegService');
       await ffmpegService.initialize();
-      const audioBlob = await ffmpegService.extractAudioAsWav(currentVideo.file);
+      const audioBlob = await ffmpegService.extractAudioAsWav(videoFile);
       
       const { transcriptionApiService } = await import('@/services/transcriptionApiService');
       const result = await transcriptionApiService.transcribeAudio(audioBlob, transcriptionLanguage);

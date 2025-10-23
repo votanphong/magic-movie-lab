@@ -94,19 +94,20 @@ const VideoEditor = () => {
       const storedFile = storedFiles.find(f => f.id === id);
       
       if (storedFile) {
-        const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
+        const videoUrl = URL.createObjectURL(storedFile.blob);
         
         // Get video metadata
         const video = document.createElement('video');
         video.preload = 'metadata';
         video.onloadedmetadata = () => {
           dispatch(setCurrentVideo({
-            file: videoFile,
+            videoUrl,
+            fileName: storedFile.name,
             frames: [],
             duration: video.duration
           }));
         };
-        video.src = URL.createObjectURL(videoFile);
+        video.src = videoUrl;
         
         toast({
           title: "Video loaded",

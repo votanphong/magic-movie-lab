@@ -14,10 +14,8 @@ export function VideoPlayer() {
   useEffect(() => {
     console.log('VideoPlayer: currentVideo changed:', currentVideo);
     if (currentVideo && videoRef.current) {
-      console.log('VideoPlayer: Creating object URL for video file');
-      const videoUrl = URL.createObjectURL(currentVideo.file);
-      console.log('VideoPlayer: Setting video src:', videoUrl);
-      videoRef.current.src = videoUrl;
+      console.log('VideoPlayer: Setting video src:', currentVideo.videoUrl);
+      videoRef.current.src = currentVideo.videoUrl;
       
       const handleTimeUpdate = () => {
         if (videoRef.current) {
@@ -28,8 +26,6 @@ export function VideoPlayer() {
       videoRef.current.addEventListener('timeupdate', handleTimeUpdate);
       
       return () => {
-        console.log('VideoPlayer: Revoking object URL');
-        URL.revokeObjectURL(videoUrl);
         videoRef.current?.removeEventListener('timeupdate', handleTimeUpdate);
       };
     }

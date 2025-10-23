@@ -22,8 +22,11 @@ export const useVideoUpload = () => {
 
       console.log('useVideoUpload: Frames and duration extracted. Frames:', frames.length, 'Duration:', duration);
       console.log('useVideoUpload: Dispatching setCurrentVideo...');
+      
+      const videoUrl = URL.createObjectURL(file);
       dispatch(setCurrentVideo({
-        file,
+        videoUrl,
+        fileName: file.name,
         frames,
         duration
       }));
