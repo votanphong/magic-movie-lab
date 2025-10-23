@@ -1,13 +1,32 @@
-import { Play, SkipBack, Volume2, Maximize2, Plus, Music, Type, AlertCircle, ZoomIn, ZoomOut, Maximize, Sparkles } from "lucide-react";
+import { Play, SkipBack, Volume2, Maximize2, Plus, Music, Type, AlertCircle, ZoomIn, ZoomOut, Maximize, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useSelector } from 'react-redux';
+import { RootState } from '@/store/store';
+import { useVideoUpload } from '@/hooks/useVideoUpload';
+import { FrameStrip } from './FrameStrip';
+import { useRef } from 'react';
 
 interface TimelineProps {
   hasMedia: boolean;
 }
 
 export function Timeline({ hasMedia }: TimelineProps) {
+  const { currentVideo, isProcessingVideo } = useSelector((state: RootState) => state.editor);
+  const { processVideo } = useVideoUpload();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && file.type.startsWith('video/')) {
+      processVideo(file);
+    }
+  };
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
   return (
     <div className="h-64 border-t border-border bg-background flex flex-col">
       {/* Playback controls */}
@@ -19,7 +38,7 @@ export function Timeline({ hasMedia }: TimelineProps) {
           <Play className="h-5 w-5 fill-white" />
         </Button>
         <span className="text-sm font-medium min-w-[80px] text-center">
-          {hasMedia ? "13:04 / 13:04" : "0:00 / 0:00"}
+          {currentVideo ? `${Math.floor(currentVideo.duration / 60)}:${(currentVideo.duration % 60).toString().padStart(2, '0')} / ${Math.floor(currentVideo.duration / 60)}:${(currentVideo.duration % 60).toString().padStart(2, '0')}` : (hasMedia ? "13:04 / 13:04" : "0:00 / 0:00")}
         </span>
       </div>
 
@@ -41,35 +60,62 @@ export function Timeline({ hasMedia }: TimelineProps) {
           </div>
 
           {/* Video track */}
-          {hasMedia && (
+          {(hasMedia || currentVideo) && (
             <div className="mb-2 bg-background border border-border rounded-lg overflow-hidden">
               <div className="flex items-center gap-2 px-3 py-1 bg-muted/50">
                 <Button variant="ghost" size="icon" className="h-6 w-6">
                   <Sparkles className="h-3 w-3" />
                 </Button>
                 <span className="text-xs font-medium">Video</span>
+                {isProcessingVideo && (
+                  <span className="text-xs text-muted-foreground">Processing...</span>
+                )}
               </div>
               <div className="p-2">
                 <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
-                  {/* Video thumbnail strip */}
-                  <div className="absolute inset-0 flex">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <div 
-                        key={i} 
-                        className="flex-1 bg-gradient-to-br from-blue-900 to-red-900 border-r border-primary/20"
-                        style={{
-                          backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
-                        }}
-                      />
-                    ))}
-                  </div>
-                  {/* Duration badge */}
+                  {currentVideo && currentVideo.frames.length > 0 ? (
+                    <FrameStrip frames={currentVideo.frames} duration={currentVideo.duration} />
+                  ) : (
+                    <div className="absolute inset-0 flex">
+                      {Array.from({ length: 8 }).map((_, i) => (
+                        <div 
+                          key={i} 
+                          className="flex-1 bg-gradient-to-br from-blue-900 to-red-900 border-r border-primary/20"
+                          style={{
+                            backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #7c2d12 100%)'
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
                   <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
-                    13m 04s
+                    {currentVideo ? `${Math.floor(currentVideo.duration / 60)}m ${currentVideo.duration % 60}s` : '13m 04s'}
                   </div>
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Upload video button */}
+          {!currentVideo && !hasMedia && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start h-10 mb-2 text-muted-foreground hover:bg-muted/50"
+                onClick={handleUploadClick}
+                disabled={isProcessingVideo}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                <span className="text-sm">{isProcessingVideo ? 'Processing video...' : '+ Add video'}</span>
+              </Button>
+            </>
           )}
 
           {/* Add text track */}

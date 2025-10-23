@@ -1,6 +1,7 @@
 import { Maximize2, Eye, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useRef, useEffect, useCallback } from "react";
+import { VideoPlayer } from './VideoPlayer';
 
 interface EditorCanvasProps {
   hasMedia: boolean;
@@ -65,9 +66,9 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
             </Button>
           </div>
           <div className="absolute inset-0 bg-black rounded-lg shadow-2xl group">
-            {/* Video canvas placeholder */}
-            <div className="absolute inset-0 flex items-center justify-center">
-              <p className="text-white/50 text-sm">Video canvas</p>
+            {/* Video player */}
+            <div className="absolute inset-0">
+              <VideoPlayer />
             </div>
 
             {/* Resize handles - only show when media is loaded */}

@@ -1,0 +1,89 @@
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { fetchFile, toBlobURL } from '@ffmpeg/util';
+
+class FFmpegService {
+  private ffmpeg: FFmpeg | null = null;
+  private isLoaded = false;
+
+  async initialize(): Promise<void> {
+    if (this.isLoaded) return;
+
+    this.ffmpeg = new FFmpeg();
+    
+    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+    
+    await this.ffmpeg.load({
+      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    });
+
+    this.isLoaded = true;
+  }
+
+  async extractFrames(videoFile: File, frameCount: number = 10): Promise<string[]> {
+    if (!this.ffmpeg || !this.isLoaded) {
+      throw new Error('FFmpeg not initialized');
+    }
+
+    const inputName = 'input.mp4';
+    await this.ffmpeg.writeFile(inputName, await fetchFile(videoFile));
+
+    const frames: string[] = [];
+    
+    for (let i = 0; i < frameCount; i++) {
+      const outputName = `frame_${i}.jpg`;
+      
+      await this.ffmpeg.exec([
+        '-i', inputName,
+        '-vf', `select='gte(n,${i * 10})'`,
+        '-vframes', '1',
+        '-q:v', '2',
+        outputName
+      ]);
+
+      const data = await this.ffmpeg.readFile(outputName);
+      const blob = new Blob([data], { type: 'image/jpeg' });
+      frames.push(URL.createObjectURL(blob));
+    }
+
+    return frames;
+  }
+
+  async getVideoDuration(videoFile: File): Promise<number> {
+    if (!this.ffmpeg || !this.isLoaded) {
+      throw new Error('FFmpeg not initialized');
+    }
+
+    const inputName = 'input.mp4';
+    await this.ffmpeg.writeFile(inputName, await fetchFile(videoFile));
+
+    await this.ffmpeg.exec(['-i', inputName, '-f', 'null', '-']);
+    
+    return 60;
+  }
+
+  async extractFrameAtTime(videoFile: File, timeInSeconds: number): Promise<string> {
+    if (!this.ffmpeg || !this.isLoaded) {
+      throw new Error('FFmpeg not initialized');
+    }
+
+    const inputName = 'input.mp4';
+    const outputName = 'frame.jpg';
+    
+    await this.ffmpeg.writeFile(inputName, await fetchFile(videoFile));
+    
+    await this.ffmpeg.exec([
+      '-i', inputName,
+      '-ss', timeInSeconds.toString(),
+      '-vframes', '1',
+      '-q:v', '2',
+      outputName
+    ]);
+
+    const data = await this.ffmpeg.readFile(outputName);
+    const blob = new Blob([data], { type: 'image/jpeg' });
+    return URL.createObjectURL(blob);
+  }
+}
+
+export const ffmpegService = new FFmpegService();

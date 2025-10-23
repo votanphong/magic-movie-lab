@@ -1,10 +1,18 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
+interface VideoFile {
+  file: File;
+  frames: string[];
+  duration: number;
+}
+
 interface EditorState {
   activeTab: string;
   activeEditingPanel: string | null;
   deleteDialogOpen: boolean;
   mediaToDelete: string | null;
+  currentVideo: VideoFile | null;
+  isProcessingVideo: boolean;
 }
 
 const initialState: EditorState = {
@@ -12,6 +20,8 @@ const initialState: EditorState = {
   activeEditingPanel: null,
   deleteDialogOpen: false,
   mediaToDelete: null,
+  currentVideo: null,
+  isProcessingVideo: false,
 };
 
 const editorSlice = createSlice({
@@ -32,9 +42,18 @@ const editorSlice = createSlice({
       state.deleteDialogOpen = false;
       state.mediaToDelete = null;
     },
+    setCurrentVideo: (state, action: PayloadAction<VideoFile>) => {
+      state.currentVideo = action.payload;
+    },
+    setProcessingVideo: (state, action: PayloadAction<boolean>) => {
+      state.isProcessingVideo = action.payload;
+    },
+    clearCurrentVideo: (state) => {
+      state.currentVideo = null;
+    },
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo } = editorSlice.actions;
 
 export default editorSlice.reducer;
