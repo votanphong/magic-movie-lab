@@ -29,10 +29,13 @@ import {
   openDeleteDialog,
   closeDeleteDialog,
 } from "@/store/editorSlice";
+import { useVideoUpload } from "@/hooks/useVideoUpload";
+import { getAllMediaFiles } from "@/lib/mediaDB";
 
 const VideoEditor = () => {
   const dispatch = useAppDispatch();
   const { toast } = useToast();
+  const { processVideo } = useVideoUpload();
   
   const mediaFiles = useAppSelector((state) => state.media.files);
   const activeTab = useAppSelector((state) => state.editor.activeTab);
@@ -73,12 +76,56 @@ const VideoEditor = () => {
     });
   };
 
-  const handleAddToPlayer = (id: string) => {
+  const handleAddToPlayer = async (id: string) => {
+    console.log('handleAddToPlayer called with id:', id);
     const file = mediaFiles.find(f => f.id === id);
-    if (file) {
+    console.log('Found file:', file);
+    
+    if (!file) {
+      console.log('No file found');
+      return;
+    }
+    
+    if (file.type !== 'video') {
+      console.log('File is not a video:', file.type);
       toast({
-        title: "Media added",
-        description: `${file.name} has been added to the timeline.`,
+        title: "Not supported",
+        description: "Only video files can be added to the player.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      console.log('Getting stored files from IndexedDB...');
+      // Get the actual file blob from IndexedDB
+      const storedFiles = await getAllMediaFiles();
+      console.log('Stored files:', storedFiles);
+      const storedFile = storedFiles.find(f => f.id === id);
+      console.log('Found stored file:', storedFile);
+      
+      if (storedFile) {
+        console.log('Converting blob to File...');
+        // Convert blob to File
+        const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
+        console.log('Created video file:', videoFile);
+        console.log('Processing video...');
+        await processVideo(videoFile);
+        console.log('Video processed successfully');
+        
+        toast({
+          title: "Video loaded",
+          description: `${file.name} has been loaded to the player.`,
+        });
+      } else {
+        console.log('Stored file not found');
+      }
+    } catch (error) {
+      console.error('Error loading video:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load video to player.",
+        variant: "destructive"
       });
     }
   };

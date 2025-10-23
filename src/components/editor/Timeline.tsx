@@ -1,4 +1,4 @@
-import { Play, SkipBack, Volume2, Maximize2, Plus, Music, Type, AlertCircle, ZoomIn, ZoomOut, Maximize, Sparkles, Upload } from "lucide-react";
+import { Play, Pause, SkipBack, Volume2, Maximize2, Plus, Music, Type, AlertCircle, ZoomIn, ZoomOut, Maximize, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -7,13 +7,16 @@ import { RootState } from '@/store/store';
 import { useVideoUpload } from '@/hooks/useVideoUpload';
 import { FrameStrip } from './FrameStrip';
 import { useRef } from 'react';
+import { useAppDispatch } from '@/store/hooks';
+import { togglePlayPause } from '@/store/editorSlice';
 
 interface TimelineProps {
   hasMedia: boolean;
 }
 
 export function Timeline({ hasMedia }: TimelineProps) {
-  const { currentVideo, isProcessingVideo } = useSelector((state: RootState) => state.editor);
+  const dispatch = useAppDispatch();
+  const { currentVideo, isProcessingVideo, isPlaying } = useSelector((state: RootState) => state.editor);
   const { processVideo } = useVideoUpload();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -27,6 +30,13 @@ export function Timeline({ hasMedia }: TimelineProps) {
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
+
+  const handlePlayPause = () => {
+    if (currentVideo) {
+      dispatch(togglePlayPause());
+    }
+  };
+
   return (
     <div className="h-64 border-t border-border bg-background flex flex-col">
       {/* Playback controls */}
@@ -34,8 +44,18 @@ export function Timeline({ hasMedia }: TimelineProps) {
         <Button variant="ghost" size="icon" className="h-8 w-8">
           <SkipBack className="h-4 w-4" />
         </Button>
-        <Button variant="default" size="icon" className="h-10 w-10 rounded-full bg-primary hover:bg-primary/90">
-          <Play className="h-5 w-5 fill-white" />
+        <Button 
+          variant="default" 
+          size="icon" 
+          className="h-10 w-10 rounded-full bg-primary hover:bg-primary/90"
+          onClick={handlePlayPause}
+          disabled={!currentVideo}
+        >
+          {isPlaying ? (
+            <Pause className="h-5 w-5 fill-white" />
+          ) : (
+            <Play className="h-5 w-5 fill-white" />
+          )}
         </Button>
         <span className="text-sm font-medium min-w-[80px] text-center">
           {currentVideo ? `${Math.floor(currentVideo.duration / 60)}:${(currentVideo.duration % 60).toString().padStart(2, '0')} / ${Math.floor(currentVideo.duration / 60)}:${(currentVideo.duration % 60).toString().padStart(2, '0')}` : (hasMedia ? "13:04 / 13:04" : "0:00 / 0:00")}

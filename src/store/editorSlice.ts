@@ -25,6 +25,8 @@ interface EditorState {
   mediaToDelete: string | null;
   currentVideo: VideoFile | null;
   isProcessingVideo: boolean;
+  isPlaying: boolean;
+  currentTime: number;
   isTranscribing: boolean;
   transcriptionLanguage: string;
 }
@@ -36,6 +38,8 @@ const initialState: EditorState = {
   mediaToDelete: null,
   currentVideo: null,
   isProcessingVideo: false,
+  isPlaying: false,
+  currentTime: 0,
   isTranscribing: false,
   transcriptionLanguage: 'en-US',
 };
@@ -67,6 +71,15 @@ const editorSlice = createSlice({
     clearCurrentVideo: (state) => {
       state.currentVideo = null;
     },
+    togglePlayPause: (state) => {
+      state.isPlaying = !state.isPlaying;
+    },
+    setPlaying: (state, action: PayloadAction<boolean>) => {
+      state.isPlaying = action.payload;
+    },
+    setCurrentTime: (state, action: PayloadAction<number>) => {
+      state.currentTime = action.payload;
+    },
     setTranscribing: (state, action: PayloadAction<boolean>) => {
       state.isTranscribing = action.payload;
     },
@@ -81,6 +94,6 @@ const editorSlice = createSlice({
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, setTranscribing, setTranscriptionLanguage, setVideoTranscript } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionLanguage, setVideoTranscript } = editorSlice.actions;
 
 export default editorSlice.reducer;
