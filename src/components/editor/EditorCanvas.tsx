@@ -21,8 +21,8 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
       </div>
 
       <div className="flex-1 flex items-center justify-center p-8 overflow-hidden">
-        <div className="relative" style={{ width: '960px', maxWidth: '90%', aspectRatio: '16/9' }}>
-          <div className="relative w-full h-full bg-black rounded-lg shadow-2xl group">
+        <div className="relative flex-shrink-0" style={{ width: '960px', height: '540px' }}>
+          <div className="absolute inset-0 bg-black rounded-lg shadow-2xl group">
             {/* Video canvas placeholder */}
             <div className="absolute inset-0 flex items-center justify-center">
               <p className="text-white/50 text-sm">Video canvas</p>
