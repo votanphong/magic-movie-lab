@@ -19,7 +19,7 @@ class TranscriptionApiService {
     formData.append('audioFile', audioBlob, 'audio.wav');
     formData.append('language', language);
 
-    const response = await fetch(`${this.baseUrl}/transcribe`, {
+    const response = await fetch(`${this.baseUrl}/transcription`, {
       method: 'POST',
       body: formData,
     });

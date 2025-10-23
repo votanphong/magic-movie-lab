@@ -1,17 +1,15 @@
 import { useRef, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
-import { useAppDispatch } from '@/store/hooks';
-import { setPlaying, setCurrentTime } from '@/store/editorSlice';
 import { SubtitleOverlay } from './SubtitleOverlay';
 import { Button } from '@/components/ui/button';
 import { Subtitles } from 'lucide-react';
 
 export function VideoPlayer() {
-  const dispatch = useAppDispatch();
-  const { currentVideo, isPlaying, currentTime } = useSelector((state: RootState) => state.editor);
+  const { currentVideo } = useSelector((state: RootState) => state.editor);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showSubtitles, setShowSubtitles] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
     console.log('VideoPlayer: currentVideo changed:', currentVideo);
@@ -23,7 +21,7 @@ export function VideoPlayer() {
       
       const handleTimeUpdate = () => {
         if (videoRef.current) {
-          dispatch(setCurrentTime(videoRef.current.currentTime));
+          setCurrentTime(videoRef.current.currentTime);
         }
       };
       
@@ -37,31 +35,7 @@ export function VideoPlayer() {
     }
   }, [currentVideo]);
 
-  useEffect(() => {
-    if (videoRef.current) {
-      if (isPlaying) {
-        videoRef.current.play();
-      } else {
-        videoRef.current.pause();
-      }
-    }
-  }, [isPlaying]);
 
-  useEffect(() => {
-    if (videoRef.current && Math.abs(videoRef.current.currentTime - currentTime) > 0.1) {
-      videoRef.current.currentTime = currentTime;
-    }
-  }, [currentTime]);
-
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      dispatch(setCurrentTime(videoRef.current.currentTime));
-    }
-  };
-
-  const handleEnded = () => {
-    dispatch(setPlaying(false));
-  };
 
   if (!currentVideo) {
     console.log('VideoPlayer: No currentVideo, showing placeholder');
@@ -79,10 +53,12 @@ export function VideoPlayer() {
       <video
         ref={videoRef}
         className="w-full h-full object-contain"
-        controls
         preload="metadata"
-      onTimeUpdate={handleTimeUpdate}
-      onEnded={handleEnded}
+        onTimeUpdate={() => {
+          if (videoRef.current) {
+            setCurrentTime(videoRef.current.currentTime);
+          }
+        }}
       />
       
       {currentVideo?.transcript && (

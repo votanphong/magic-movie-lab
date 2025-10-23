@@ -19,6 +19,7 @@ export function Timeline({ hasMedia }: TimelineProps) {
   const { currentVideo, isProcessingVideo, isPlaying } = useSelector((state: RootState) => state.editor);
   const { processVideo } = useVideoUpload();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -34,6 +35,15 @@ export function Timeline({ hasMedia }: TimelineProps) {
   const handlePlayPause = () => {
     if (currentVideo) {
       dispatch(togglePlayPause());
+      // Control the actual video element
+      const videoElement = document.querySelector('video');
+      if (videoElement) {
+        if (isPlaying) {
+          videoElement.pause();
+        } else {
+          videoElement.play();
+        }
+      }
     }
   };
 
