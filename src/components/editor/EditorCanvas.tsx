@@ -43,10 +43,10 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
   return (
     <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden min-w-0">
       <div className="flex-1 flex items-center justify-center px-4 py-6 md:p-8 overflow-hidden relative">
-        <div className="relative flex-shrink-0" style={{ width: 'min(720px, 85vw)', aspectRatio: '16/9' }}>
+        <div className="relative flex-shrink-0" style={{ width: 'min(560px, 80vw)', aspectRatio: '16/9' }}>
           {/* Draggable floating control bar */}
           <div 
-            className="absolute flex items-center gap-2 bg-background/95 backdrop-blur-sm rounded-lg shadow-lg border border-border px-3 py-2 z-10 cursor-move"
+            className="absolute flex items-center gap-1.5 bg-background/95 backdrop-blur-sm rounded-md shadow-lg border border-border px-2 py-1.5 z-10 cursor-move"
             style={{ 
               left: '50%', 
               transform: `translate(calc(-50% + ${position.x}px), ${position.y}px)`,
@@ -54,14 +54,14 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
             }}
             onMouseDown={handleMouseDown}
           >
-            <Button variant="outline" size="sm" className="gap-2 h-8 pointer-events-auto">
-              <span className="text-sm">Size</span>
+            <Button variant="outline" size="sm" className="gap-1.5 h-7 text-xs pointer-events-auto">
+              <span>Size</span>
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 pointer-events-auto">
-              <Eye className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-7 w-7 pointer-events-auto">
+              <Eye className="h-3.5 w-3.5" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 pointer-events-auto">
-              <Maximize2 className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-7 w-7 pointer-events-auto">
+              <Maximize2 className="h-3.5 w-3.5" />
             </Button>
           </div>
           <div className="absolute inset-0 bg-black rounded-lg shadow-2xl group">
