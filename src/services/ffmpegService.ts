@@ -83,7 +83,8 @@ class FFmpegService {
     ]);
 
     const data = await this.ffmpeg.readFile(outputName);
-    return new Blob([data], { type: 'audio/wav' });
+    const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
+    return new Blob([new Uint8Array(uint8Array)], { type: 'audio/wav' });
   }
 
   async extractFrameAtTime(videoFile: File, timeInSeconds: number): Promise<string> {

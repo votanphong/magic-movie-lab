@@ -11,7 +11,6 @@ export function VideoPlayer() {
   const dispatch = useAppDispatch();
   const { currentVideo, isPlaying, currentTime } = useSelector((state: RootState) => state.editor);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [currentTime, setCurrentTime] = useState(0);
   const [showSubtitles, setShowSubtitles] = useState(true);
 
   useEffect(() => {
@@ -24,7 +23,7 @@ export function VideoPlayer() {
       
       const handleTimeUpdate = () => {
         if (videoRef.current) {
-          setCurrentTime(videoRef.current.currentTime);
+          dispatch(setCurrentTime(videoRef.current.currentTime));
         }
       };
       
