@@ -8,16 +8,22 @@ class FFmpegService {
   async initialize(): Promise<void> {
     if (this.isLoaded) return;
 
-    this.ffmpeg = new FFmpeg();
-    
-    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
-    
-    await this.ffmpeg.load({
-      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-    });
+    try {
+      this.ffmpeg = new FFmpeg();
+      
+      const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+      
+      await this.ffmpeg.load({
+        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+      });
 
-    this.isLoaded = true;
+      this.isLoaded = true;
+      console.log('FFmpeg loaded successfully');
+    } catch (error) {
+      console.error('FFmpeg initialization error:', error);
+      throw new Error(`Failed to load FFmpeg: ${error}`);
+    }
   }
 
   async extractFrames(videoFile: File, frameCount: number = 10): Promise<string[]> {
