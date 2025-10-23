@@ -42,7 +42,8 @@ class FFmpegService {
       ]);
 
       const data = await this.ffmpeg.readFile(outputName);
-      const blob = new Blob([data], { type: 'image/jpeg' });
+      const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
+      const blob = new Blob([new Uint8Array(uint8Array)], { type: 'image/jpeg' });
       frames.push(URL.createObjectURL(blob));
     }
 
@@ -81,7 +82,8 @@ class FFmpegService {
     ]);
 
     const data = await this.ffmpeg.readFile(outputName);
-    const blob = new Blob([data], { type: 'image/jpeg' });
+    const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
+    const blob = new Blob([new Uint8Array(uint8Array)], { type: 'image/jpeg' });
     return URL.createObjectURL(blob);
   }
 }

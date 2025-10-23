@@ -13,6 +13,8 @@ interface EditorState {
   mediaToDelete: string | null;
   currentVideo: VideoFile | null;
   isProcessingVideo: boolean;
+  isPlaying: boolean;
+  currentTime: number;
 }
 
 const initialState: EditorState = {
@@ -22,6 +24,8 @@ const initialState: EditorState = {
   mediaToDelete: null,
   currentVideo: null,
   isProcessingVideo: false,
+  isPlaying: false,
+  currentTime: 0,
 };
 
 const editorSlice = createSlice({
@@ -51,9 +55,18 @@ const editorSlice = createSlice({
     clearCurrentVideo: (state) => {
       state.currentVideo = null;
     },
+    togglePlayPause: (state) => {
+      state.isPlaying = !state.isPlaying;
+    },
+    setPlaying: (state, action: PayloadAction<boolean>) => {
+      state.isPlaying = action.payload;
+    },
+    setCurrentTime: (state, action: PayloadAction<number>) => {
+      state.currentTime = action.payload;
+    },
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime } = editorSlice.actions;
 
 export default editorSlice.reducer;

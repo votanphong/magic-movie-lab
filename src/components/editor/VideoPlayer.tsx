@@ -1,9 +1,12 @@
 import { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
+import { useAppDispatch } from '@/store/hooks';
+import { setPlaying, setCurrentTime } from '@/store/editorSlice';
 
 export function VideoPlayer() {
-  const { currentVideo } = useSelector((state: RootState) => state.editor);
+  const dispatch = useAppDispatch();
+  const { currentVideo, isPlaying, currentTime } = useSelector((state: RootState) => state.editor);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -16,6 +19,32 @@ export function VideoPlayer() {
       };
     }
   }, [currentVideo]);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.play();
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (videoRef.current && Math.abs(videoRef.current.currentTime - currentTime) > 0.1) {
+      videoRef.current.currentTime = currentTime;
+    }
+  }, [currentTime]);
+
+  const handleTimeUpdate = () => {
+    if (videoRef.current) {
+      dispatch(setCurrentTime(videoRef.current.currentTime));
+    }
+  };
+
+  const handleEnded = () => {
+    dispatch(setPlaying(false));
+  };
 
   if (!currentVideo) {
     return (
@@ -31,6 +60,8 @@ export function VideoPlayer() {
       className="w-full h-full object-contain"
       controls
       preload="metadata"
+      onTimeUpdate={handleTimeUpdate}
+      onEnded={handleEnded}
     />
   );
 }
