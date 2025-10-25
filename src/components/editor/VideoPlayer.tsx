@@ -1,15 +1,16 @@
 import { useRef, useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store/store';
 import { SubtitleOverlay } from './SubtitleOverlay';
 import { Button } from '@/components/ui/button';
 import { Subtitles } from 'lucide-react';
+import { setCurrentTime } from '@/store/editorSlice';
 
 export function VideoPlayer() {
-  const { currentVideo, isPlaying } = useSelector((state: RootState) => state.editor);
+  const dispatch = useDispatch();
+  const { currentVideo, isPlaying, currentTime } = useSelector((state: RootState) => state.editor);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showSubtitles, setShowSubtitles] = useState(true);
-  const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
     console.log('VideoPlayer: currentVideo changed:', currentVideo);
@@ -19,7 +20,7 @@ export function VideoPlayer() {
       
       const handleTimeUpdate = () => {
         if (videoRef.current) {
-          setCurrentTime(videoRef.current.currentTime);
+          dispatch(setCurrentTime(videoRef.current.currentTime));
         }
       };
       
@@ -60,7 +61,7 @@ export function VideoPlayer() {
         preload="metadata"
         onTimeUpdate={() => {
           if (videoRef.current) {
-            setCurrentTime(videoRef.current.currentTime);
+            dispatch(setCurrentTime(videoRef.current.currentTime));
           }
         }}
       />

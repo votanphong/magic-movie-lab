@@ -99,13 +99,42 @@ const VideoEditor = () => {
         // Get video metadata
         const video = document.createElement('video');
         video.preload = 'metadata';
-        video.onloadedmetadata = () => {
+        video.onloadedmetadata = async () => {
           dispatch(setCurrentVideo({
             videoUrl,
             fileName: storedFile.name,
             frames: [],
             duration: video.duration
           }));
+          
+          // Extract frames using FFmpeg
+          const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
+          
+          // Set video first, then extract frames
+          dispatch(setCurrentVideo({
+            videoUrl,
+            fileName: storedFile.name,
+            frames: [],
+            duration: video.duration
+          }));
+          
+          // Extract frames in background
+          setTimeout(async () => {
+            try {
+              const { ffmpegService } = await import('@/services/ffmpegService');
+              await ffmpegService.initialize();
+              const frames = await ffmpegService.extractFrames(videoFile, 12);
+              
+              dispatch(setCurrentVideo({
+                videoUrl,
+                fileName: storedFile.name,
+                frames,
+                duration: video.duration
+              }));
+            } catch (error) {
+              console.error('Frame extraction failed:', error);
+            }
+          }, 100);
         };
         video.src = videoUrl;
         

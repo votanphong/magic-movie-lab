@@ -8,7 +8,7 @@ import { useVideoUpload } from '@/hooks/useVideoUpload';
 import { FrameStrip } from './FrameStrip';
 import { useRef } from 'react';
 import { useAppDispatch } from '@/store/hooks';
-import { togglePlayPause } from '@/store/editorSlice';
+import { togglePlayPause, setCurrentTime } from '@/store/editorSlice';
 
 interface TimelineProps {
   hasMedia: boolean;
@@ -16,10 +16,15 @@ interface TimelineProps {
 
 export function Timeline({ hasMedia }: TimelineProps) {
   const dispatch = useAppDispatch();
-  const { currentVideo, isProcessingVideo, isPlaying } = useSelector((state: RootState) => state.editor);
+  const { currentVideo, isProcessingVideo, isPlaying, currentTime } = useSelector((state: RootState) => state.editor);
   const { processVideo } = useVideoUpload();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  
+  const getPlayheadPosition = () => {
+    if (!currentVideo || currentVideo.duration === 0) return 0;
+    return (currentTime / currentVideo.duration) * 100;
+  };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -82,9 +87,12 @@ export function Timeline({ hasMedia }: TimelineProps) {
                 <span key={time}>{time}:00</span>
               ))}
             </div>
-            {hasMedia && (
-              <div className="absolute top-0 right-0 bottom-0 w-1 bg-primary">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-primary rounded-full" />
+            {currentVideo && (
+              <div 
+                className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10"
+                style={{ left: `${getPlayheadPosition()}%` }}
+              >
+                <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-3 h-3 bg-red-500 rounded-full" />
               </div>
             )}
           </div>
@@ -102,18 +110,28 @@ export function Timeline({ hasMedia }: TimelineProps) {
                 )}
               </div>
               <div className="p-2">
-                {currentVideo && currentVideo.frames.length > 0 ? (
-                  <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
+                <div className="relative h-20 bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-2 border-primary rounded overflow-hidden">
+                  {currentVideo?.frames && currentVideo.frames.length > 0 ? (
                     <FrameStrip frames={currentVideo.frames} duration={currentVideo.duration} />
-                    <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
-                      {`${Math.floor(currentVideo.duration / 60)}m ${Math.floor(currentVideo.duration % 60)}s`}
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-xs text-muted-foreground">
+                        {isProcessingVideo ? 'Extracting frames...' : 'No frames available'}
+                      </span>
                     </div>
-                  </div>
-                ) : (
-                  <div className="relative h-20 bg-muted/30 border-2 border-border rounded flex items-center justify-center">
-                    <span className="text-xs text-muted-foreground">Processing frames...</span>
-                  </div>
-                )}
+                  )}
+                  {currentVideo && (
+                    <>
+                      <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                        {`${Math.floor(currentVideo.duration / 60)}m ${Math.floor(currentVideo.duration % 60)}s`}
+                      </div>
+                      <div 
+                        className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10"
+                        style={{ left: `${getPlayheadPosition()}%` }}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -149,14 +167,28 @@ export function Timeline({ hasMedia }: TimelineProps) {
             <span className="text-sm">+ Add text</span>
           </Button>
 
-          {/* Add audio track */}
-          <Button 
-            variant="ghost" 
-            className="w-full justify-start h-10 text-muted-foreground hover:bg-muted/50"
-          >
-            <Music className="h-4 w-4 mr-2" />
-            <span className="text-sm">+ Add audio</span>
-          </Button>
+          {/* Audio track */}
+          <div className="mb-2 bg-background border border-border rounded-lg overflow-hidden">
+            <div className="flex items-center gap-2 px-3 py-1 bg-muted/50">
+              <Button variant="ghost" size="icon" className="h-6 w-6">
+                <Music className="h-3 w-3" />
+              </Button>
+              <span className="text-xs font-medium">Audio</span>
+            </div>
+            <div className="p-2">
+              <div className="relative h-12 bg-muted/30 border border-border rounded">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-xs text-muted-foreground">Audio waveform</span>
+                </div>
+                {currentVideo && (
+                  <div 
+                    className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10"
+                    style={{ left: `${getPlayheadPosition()}%` }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -180,6 +212,33 @@ export function Timeline({ hasMedia }: TimelineProps) {
             <Maximize className="h-4 w-4" />
           </Button>
         </div>
+        
+        {/* Global playhead indicator */}
+        {currentVideo && (
+          <div 
+            className="absolute top-0 bottom-0 w-0.5 bg-red-500 cursor-col-resize z-50"
+            style={{ left: `calc(1rem + ${getPlayheadPosition()}% * (100% - 2rem) / 100%)` }}
+            onMouseDown={(e) => {
+              const rect = e.currentTarget.parentElement!.getBoundingClientRect();
+              const handleMouseMove = (e: MouseEvent) => {
+                const x = e.clientX - rect.left - 16; // Account for padding
+                const percentage = Math.max(0, Math.min(100, (x / (rect.width - 32)) * 100));
+                const newTime = (percentage / 100) * currentVideo.duration;
+                dispatch(setCurrentTime(newTime));
+                const video = document.querySelector('video');
+                if (video) video.currentTime = newTime;
+              };
+              const handleMouseUp = () => {
+                document.removeEventListener('mousemove', handleMouseMove);
+                document.removeEventListener('mouseup', handleMouseUp);
+              };
+              document.addEventListener('mousemove', handleMouseMove);
+              document.addEventListener('mouseup', handleMouseUp);
+            }}
+          >
+            <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-red-500 rounded-full border-2 border-white" />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -26,7 +26,7 @@ class FFmpegService {
     }
   }
 
-  async extractFrames(videoFile: File, frameCount: number = 10): Promise<string[]> {
+  async extractFrames(videoFile: File, frameCount: number = 12): Promise<string[]> {
     if (!this.ffmpeg || !this.isLoaded) {
       throw new Error('FFmpeg not initialized');
     }
@@ -36,20 +36,21 @@ class FFmpegService {
 
     const frames: string[] = [];
     
+    // Extract frames at different time intervals
     for (let i = 0; i < frameCount; i++) {
       const outputName = `frame_${i}.jpg`;
+      const timeSeconds = (i * 2); // Every 2 seconds
       
       await this.ffmpeg.exec([
         '-i', inputName,
-        '-vf', `select='gte(n,${i * 10})'`,
+        '-ss', timeSeconds.toString(),
         '-vframes', '1',
-        '-q:v', '2',
+        '-vf', 'scale=160:90',
         outputName
       ]);
 
       const data = await this.ffmpeg.readFile(outputName);
-      const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
-      const blob = new Blob([new Uint8Array(uint8Array)], { type: 'image/jpeg' });
+      const blob = new Blob([data], { type: 'image/jpeg' });
       frames.push(URL.createObjectURL(blob));
     }
 
