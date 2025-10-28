@@ -48,8 +48,8 @@ class FFmpegService {
         outputName
       ]);
 
-      const data = await this.ffmpeg.readFile(outputName);
-      const blob = new Blob([data], { type: 'image/jpeg' });
+    const data = await this.ffmpeg.readFile(outputName);
+    const blob = new Blob([data as BlobPart], { type: 'image/jpeg' });
       frames.push(URL.createObjectURL(blob));
       
       if (onProgress) {
@@ -93,8 +93,7 @@ class FFmpegService {
     ]);
 
     const data = await this.ffmpeg.readFile(outputName);
-    const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
-    return new Blob([new Uint8Array(uint8Array)], { type: 'audio/wav' });
+    return new Blob([data as BlobPart], { type: 'audio/wav' });
   }
 
   async extractFrameAtTime(videoFile: File, timeInSeconds: number): Promise<string> {
@@ -116,8 +115,7 @@ class FFmpegService {
     ]);
 
     const data = await this.ffmpeg.readFile(outputName);
-    const uint8Array = data instanceof Uint8Array ? data : new Uint8Array();
-    const blob = new Blob([new Uint8Array(uint8Array)], { type: 'image/jpeg' });
+    const blob = new Blob([data as BlobPart], { type: 'image/jpeg' });
     return URL.createObjectURL(blob);
   }
 }

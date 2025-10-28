@@ -4,7 +4,7 @@ export const useVoiceActivityDetection = (videoElement: HTMLVideoElement | null)
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const dataArrayRef = useRef<Uint8Array | null>(null);
+  const dataArrayRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
   useEffect(() => {
     if (!videoElement) return;
@@ -17,7 +17,7 @@ export const useVoiceActivityDetection = (videoElement: HTMLVideoElement | null)
         
         analyserRef.current.fftSize = 256;
         const bufferLength = analyserRef.current.frequencyBinCount;
-        dataArrayRef.current = new Uint8Array(bufferLength);
+        dataArrayRef.current = new Uint8Array(bufferLength) as Uint8Array<ArrayBuffer>;
         
         source.connect(analyserRef.current);
         analyserRef.current.connect(audioContextRef.current.destination);

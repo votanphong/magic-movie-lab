@@ -31,7 +31,8 @@ class WebCodecsFrameExtractor {
     const duration = video.duration;
     
     for (let i = 0; i < frameCount; i++) {
-      const time = i; // 1 frame per second
+      // Distribute frames evenly across video duration
+      const time = (i / (frameCount - 1)) * duration;
       video.currentTime = time;
       
       await new Promise((resolve) => {
