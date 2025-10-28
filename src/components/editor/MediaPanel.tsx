@@ -1,6 +1,8 @@
-import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, MoreVertical, Plus, Copy, Trash2 } from "lucide-react";
+import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, MoreVertical, Plus, Copy, Trash2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRef, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { RootState } from "@/store/store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +32,7 @@ interface MediaFile {
 export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUpload, onMediaRemove, onMediaDuplicate, onAddToPlayer }: MediaPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [durations, setDurations] = useState<Record<string, string>>({});
+  const uploadProgress = useSelector((state: RootState) => state.media.uploadProgress);
 
   const handleBrowseFiles = () => {
     fileInputRef.current?.click();
@@ -139,13 +142,29 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
               <div key={file.id} className="relative group">
                 <div className="aspect-video bg-muted rounded-lg overflow-hidden">
                   {file.type === 'video' ? (
-                    <video 
-                      src={file.url}
-                      className="w-full h-full object-cover pointer-events-none"
-                      preload="metadata"
-                      muted
-                      playsInline
-                    />
+                    <>
+                      <video 
+                        src={file.url}
+                        className="w-full h-full object-cover pointer-events-none"
+                        preload="metadata"
+                        muted
+                        playsInline
+                        controls={false}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button 
+                          variant="secondary" 
+                          size="icon" 
+                          className="h-12 w-12 rounded-full bg-white/90 hover:bg-white"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddToPlayer(file.id);
+                          }}
+                        >
+                          <Play className="h-6 w-6 text-black ml-1" />
+                        </Button>
+                      </div>
+                    </>
                   ) : file.type === 'image' ? (
                     <img 
                       src={file.url} 
@@ -162,6 +181,28 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                   {(file.type === 'video' && durations[file.id]) && (
                     <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
                       {durations[file.id]}
+                    </div>
+                  )}
+                  
+                  {/* Upload progress - bottom center */}
+                  {uploadProgress[file.id]?.isUploading && (
+                    <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 bg-black/70 text-white text-xs px-2 py-1 rounded">
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 bg-gray-600 rounded-full h-1">
+                          <div 
+                            className="bg-blue-500 h-1 rounded-full transition-all duration-300" 
+                            style={{ width: `${uploadProgress[file.id].percentage}%` }}
+                          ></div>
+                        </div>
+                        <span>{uploadProgress[file.id].percentage}%</span>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Upload complete indicator */}
+                  {uploadProgress[file.id] && !uploadProgress[file.id].isUploading && uploadProgress[file.id].percentage === 100 && (
+                    <div className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-0.5 rounded">
+                      ✓ Backed up
                     </div>
                   )}
                   

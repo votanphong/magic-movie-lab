@@ -67,24 +67,10 @@ export function VideoPlayer() {
       />
       
       {currentVideo?.transcript && (
-        <>
-          <SubtitleOverlay 
-            currentTime={currentTime} 
-            isVisible={showSubtitles} 
-          />
-          
-          <div className="absolute top-4 right-4">
-            <Button
-              size="sm"
-              variant={showSubtitles ? "default" : "outline"}
-              onClick={() => setShowSubtitles(!showSubtitles)}
-              className="bg-black/50 hover:bg-black/70 text-white border-white/20"
-            >
-              <Subtitles className="h-4 w-4 mr-1" />
-              CC
-            </Button>
-          </div>
-        </>
+        <SubtitleOverlay 
+          currentTime={currentTime} 
+          isVisible={showSubtitles} 
+        />
       )}
     </div>
   );

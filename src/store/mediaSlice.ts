@@ -12,11 +12,13 @@ export interface MediaFile {
 interface MediaState {
   files: MediaFile[];
   loading: boolean;
+  uploadProgress: { [fileId: string]: { percentage: number; isUploading: boolean } };
 }
 
 const initialState: MediaState = {
   files: [],
   loading: false,
+  uploadProgress: {},
 };
 
 const mediaSlice = createSlice({
@@ -39,10 +41,16 @@ const mediaSlice = createSlice({
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.loading = action.payload;
     },
+    setUploadProgress: (state, action: PayloadAction<{ fileId: string; percentage: number; isUploading: boolean }>) => {
+      state.uploadProgress[action.payload.fileId] = {
+        percentage: action.payload.percentage,
+        isUploading: action.payload.isUploading
+      };
+    },
   },
 });
 
-export const { setMediaFiles, addMediaFiles, removeMediaFile, setLoading } = mediaSlice.actions;
+export const { setMediaFiles, addMediaFiles, removeMediaFile, setLoading, setUploadProgress } = mediaSlice.actions;
 
 // Async thunks
 export const loadMediaFromDB = () => async (dispatch: any) => {
@@ -50,13 +58,19 @@ export const loadMediaFromDB = () => async (dispatch: any) => {
     dispatch(setLoading(true));
     const { getAllMediaFiles } = await import('@/lib/mediaDB');
     const storedFiles = await getAllMediaFiles();
-    const loadedFiles: MediaFile[] = storedFiles.map(file => ({
-      id: file.id,
-      name: file.name,
-      type: file.type,
-      duration: file.duration,
-      url: URL.createObjectURL(file.blob)
-    }));
+    const loadedFiles: MediaFile[] = storedFiles.map(file => {
+      if (!file.blob || !(file.blob instanceof Blob)) {
+        console.warn('Invalid blob for file:', file.name);
+        return null;
+      }
+      return {
+        id: file.id,
+        name: file.name,
+        type: file.type,
+        duration: file.duration,
+        url: URL.createObjectURL(file.blob)
+      };
+    }).filter(Boolean) as MediaFile[];
     dispatch(setMediaFiles(loadedFiles));
   } catch (error) {
     console.error('Failed to load media from DB:', error);
@@ -95,6 +109,25 @@ export const uploadMediaFiles = (files: FileList) => async (dispatch: any) => {
     try {
       await saveMediaFile(storedFile);
       newFiles.push(mediaFile);
+      
+      // Start Azure upload in background for videos
+      if (type === 'video') {
+        dispatch(setUploadProgress({ fileId: id, percentage: 0, isUploading: true }));
+        
+        const { azureUploadService } = await import('@/services/azureUploadService');
+        azureUploadService.uploadVideo(file, (progress) => {
+          dispatch(setUploadProgress({ 
+            fileId: id, 
+            percentage: progress.percentage, 
+            isUploading: true 
+          }));
+        }).then(() => {
+          dispatch(setUploadProgress({ fileId: id, percentage: 100, isUploading: false }));
+        }).catch((error) => {
+          console.error('Azure upload failed:', error);
+          dispatch(setUploadProgress({ fileId: id, percentage: 0, isUploading: false }));
+        });
+      }
     } catch (error) {
       console.error('Failed to save media to DB:', error);
     }

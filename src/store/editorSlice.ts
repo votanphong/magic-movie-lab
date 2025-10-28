@@ -29,6 +29,7 @@ interface EditorState {
   isPlaying: boolean;
   currentTime: number;
   isTranscribing: boolean;
+  transcriptionProgress: { percentage: number; estimatedTime: number; currentStep: string } | null;
   transcriptionLanguage: string;
 }
 
@@ -42,6 +43,7 @@ const initialState: EditorState = {
   isPlaying: false,
   currentTime: 0,
   isTranscribing: false,
+  transcriptionProgress: null,
   transcriptionLanguage: 'en-US',
 };
 
@@ -83,6 +85,12 @@ const editorSlice = createSlice({
     },
     setTranscribing: (state, action: PayloadAction<boolean>) => {
       state.isTranscribing = action.payload;
+      if (!action.payload) {
+        state.transcriptionProgress = null;
+      }
+    },
+    setTranscriptionProgress: (state, action: PayloadAction<{ percentage: number; estimatedTime: number; currentStep: string }>) => {
+      state.transcriptionProgress = action.payload;
     },
     setTranscriptionLanguage: (state, action: PayloadAction<string>) => {
       state.transcriptionLanguage = action.payload;
@@ -92,9 +100,21 @@ const editorSlice = createSlice({
         state.currentVideo.transcript = action.payload;
       }
     },
+    reorderTranscriptSegments: (state, action: PayloadAction<TranscriptSegment[]>) => {
+      if (state.currentVideo?.transcript) {
+        state.currentVideo.transcript.segments = action.payload;
+        state.currentVideo.transcript.fullText = action.payload.map(s => s.text).join(' ');
+      }
+    },
+    updateVideoSegments: (state, action: PayloadAction<{ videoUrl: string; segments: any[] }>) => {
+      if (state.currentVideo) {
+        state.currentVideo.videoUrl = action.payload.videoUrl;
+        // Update frames to match new video segments
+      }
+    },
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionLanguage, setVideoTranscript } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionProgress, setTranscriptionLanguage, setVideoTranscript, reorderTranscriptSegments, updateVideoSegments } = editorSlice.actions;
 
 export default editorSlice.reducer;

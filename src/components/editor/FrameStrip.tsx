@@ -9,7 +9,7 @@ export const FrameStrip = memo(({ frames, duration }: FrameStripProps) => {
   if (!frames || frames.length === 0) {
     return (
       <div className="absolute inset-0 flex">
-        {Array.from({ length: 12 }).map((_, i) => (
+        {Array.from({ length: Math.max(frames?.length || 0, 10) }).map((_, i) => (
           <div key={i} className="flex-1 bg-muted border-r border-primary/20 last:border-r-0" />
         ))}
       </div>

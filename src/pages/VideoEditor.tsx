@@ -29,6 +29,7 @@ import {
   openDeleteDialog,
   closeDeleteDialog,
   setCurrentVideo,
+  setProcessingVideo,
 } from "@/store/editorSlice";
 import { useVideoUpload } from "@/hooks/useVideoUpload";
 import { getAllMediaFiles } from "@/lib/mediaDB";
@@ -100,30 +101,44 @@ const VideoEditor = () => {
         const video = document.createElement('video');
         video.preload = 'metadata';
         video.onloadedmetadata = async () => {
+          // Check for existing transcript
+          const { transcriptStorage } = await import('@/lib/transcriptStorage');
+          const cacheKey = `${storedFile.name}_${storedFile.blob.size}_en-US`;
+          const existingTranscript = transcriptStorage.load(cacheKey);
+          
           dispatch(setCurrentVideo({
             videoUrl,
             fileName: storedFile.name,
             frames: [],
-            duration: video.duration
+            duration: video.duration,
+            transcript: existingTranscript || undefined
           }));
           
           // Extract frames using FFmpeg
           const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
           
-          // Set video first, then extract frames
-          dispatch(setCurrentVideo({
-            videoUrl,
-            fileName: storedFile.name,
-            frames: [],
-            duration: video.duration
-          }));
+
           
-          // Extract frames in background
+          // Extract frames using WebCodecs
           setTimeout(async () => {
             try {
-              const { ffmpegService } = await import('@/services/ffmpegService');
-              await ffmpegService.initialize();
-              const frames = await ffmpegService.extractFrames(videoFile, 12);
+              dispatch(setProcessingVideo(true));
+              
+              const { webCodecsFrameExtractor } = await import('@/services/webCodecsFrameExtractor');
+              const cacheKey = `${storedFile.name}_${storedFile.blob.size}_1`;
+              
+              // Extract 10 frames initially
+              let frames = await webCodecsFrameExtractor.extractFrames(videoFile, 20);
+              
+              // Set up callback for additional frames from worker
+              webCodecsFrameExtractor.onFramesUpdated((updatedFrames) => {
+                dispatch(setCurrentVideo({
+                  videoUrl,
+                  fileName: storedFile.name,
+                  frames: updatedFrames,
+                  duration: video.duration
+                }));
+              });
               
               dispatch(setCurrentVideo({
                 videoUrl,
@@ -133,6 +148,8 @@ const VideoEditor = () => {
               }));
             } catch (error) {
               console.error('Frame extraction failed:', error);
+            } finally {
+              dispatch(setProcessingVideo(false));
             }
           }, 100);
         };
