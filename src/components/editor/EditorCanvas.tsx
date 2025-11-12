@@ -42,29 +42,10 @@ export function EditorCanvas({ hasMedia }: EditorCanvasProps) {
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   return (
-    <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden min-w-0">
-      <div className="flex-1 flex items-center justify-center px-4 py-6 md:p-8 overflow-hidden relative">
+    <div className="h-80 flex flex-col bg-muted/20 overflow-hidden min-w-0 my-4">
+      <div className="flex-1 flex items-center justify-center px-4 py-4 md:px-8 md:py-6 overflow-hidden relative">
         <div className="relative flex-shrink-0" style={{ width: 'min(560px, 80vw)', aspectRatio: '16/9' }}>
-          {/* Draggable floating control bar */}
-          <div 
-            className="absolute flex items-center gap-1.5 bg-background/95 backdrop-blur-sm rounded-md shadow-lg border border-border px-2 py-1.5 z-10 cursor-move"
-            style={{ 
-              left: '50%', 
-              transform: `translate(calc(-50% + ${position.x}px), ${position.y}px)`,
-              touchAction: 'none'
-            }}
-            onMouseDown={handleMouseDown}
-          >
-            <Button variant="outline" size="sm" className="gap-1.5 h-7 text-xs pointer-events-auto">
-              <span>Size</span>
-            </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 pointer-events-auto">
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 pointer-events-auto">
-              <Maximize2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+
           <div className="absolute inset-0 bg-black rounded-lg shadow-2xl group">
             {/* Video player */}
             <div className="absolute inset-0">

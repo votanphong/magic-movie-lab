@@ -9,6 +9,7 @@ interface TranscriptSegment {
 
 interface VideoFile {
   videoUrl: string;
+  audioUrl?: string;
   fileName: string;
   frames: string[];
   duration: number;
@@ -31,6 +32,7 @@ interface EditorState {
   isTranscribing: boolean;
   transcriptionProgress: { percentage: number; estimatedTime: number; currentStep: string } | null;
   transcriptionLanguage: string;
+  processingStatus: { stage: string; progress: number; message: string } | null;
 }
 
 const initialState: EditorState = {
@@ -45,6 +47,7 @@ const initialState: EditorState = {
   isTranscribing: false,
   transcriptionProgress: null,
   transcriptionLanguage: 'en-US',
+  processingStatus: null,
 };
 
 const editorSlice = createSlice({
@@ -112,9 +115,12 @@ const editorSlice = createSlice({
         // Update frames to match new video segments
       }
     },
+    setProcessingStatus: (state, action: PayloadAction<{ stage: string; progress: number; message: string } | null>) => {
+      state.processingStatus = action.payload;
+    },
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionProgress, setTranscriptionLanguage, setVideoTranscript, reorderTranscriptSegments, updateVideoSegments } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionProgress, setTranscriptionLanguage, setVideoTranscript, reorderTranscriptSegments, updateVideoSegments, setProcessingStatus } = editorSlice.actions;
 
 export default editorSlice.reducer;

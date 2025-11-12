@@ -3,6 +3,7 @@ import mediaReducer from './mediaSlice';
 import editorReducer from './editorSlice';
 import editHistoryReducer from './editHistorySlice';
 import edlReducer from './edlSlice';
+import projectReducer from './projectSlice';
 
 export const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ export const store = configureStore({
     editor: editorReducer,
     editHistory: editHistoryReducer,
     edl: edlReducer,
+    project: projectReducer,
   },
 });
 

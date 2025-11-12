@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,17 @@ export function TranscriptionPanel() {
   
   const { transcribeVideo, getSupportedLanguages, currentTranscript } = useTranscription();
   
+  useEffect(() => {
+    if (currentTranscript?.segments && sentenceOrder.length === 0) {
+      const allSentences = (currentTranscript.segments || []).flatMap((segment, segmentIndex) => {
+        if (!segment?.text) return [];
+        const sentences = segment.text.split(/(?<=\.\s)/).filter(s => s.trim());
+        return sentences.map((sentence, sentenceIndex) => `${segmentIndex}-${sentenceIndex}`);
+      });
+      setSentenceOrder(allSentences);
+    }
+  }, [currentTranscript?.segments, sentenceOrder.length]);
+  
   const hasVideoFile = mediaFiles.some(file => file.type === 'video') || currentVideo;
   
 
@@ -44,7 +55,7 @@ export function TranscriptionPanel() {
   };
 
   const exportTranscript = () => {
-    if (!currentTranscript) return;
+    if (!currentTranscript?.segments) return;
     
     const content = currentTranscript.segments
       .map(segment => `[${formatTime(segment.startTime)} - ${formatTime(segment.endTime)}] ${segment.text}`)
@@ -166,7 +177,8 @@ export function TranscriptionPanel() {
                   <div className="mt-2 space-y-2 max-h-96 overflow-y-auto">
                     {(() => {
                       // Create all sentences with keys
-                      const allSentences = currentTranscript.segments.flatMap((segment, segmentIndex) => {
+                      const allSentences = (currentTranscript.segments || []).flatMap((segment, segmentIndex) => {
+                        if (!segment?.text) return [];
                         const sentences = segment.text.split(/(?<=\.\s)/).filter(s => s.trim());
                         const segmentDuration = segment.endTime - segment.startTime;
                         
@@ -185,10 +197,7 @@ export function TranscriptionPanel() {
                         });
                       });
                       
-                      // Initialize sentence order if empty
-                      if (sentenceOrder.length === 0) {
-                        setSentenceOrder(allSentences.map(s => s.key));
-                      }
+                      // Sentence order is initialized in useEffect
                       
                       // Reorder sentences based on current order
                       const orderedSentences = sentenceOrder.length > 0 
@@ -224,8 +233,21 @@ export function TranscriptionPanel() {
                               }
                             }}
                           >
-                            <div className="text-xs text-muted-foreground mb-1">
-                              Sentence {sentenceData.segmentIndex + 1}.{sentenceData.sentenceIndex + 1}
+                            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                              <span>Sentence {sentenceData.segmentIndex + 1}.{sentenceData.sentenceIndex + 1}</span>
+                              {(() => {
+                                const originalSegment = currentTranscript.segments[sentenceData.segmentIndex];
+                                return originalSegment.metrics && (
+                                  <div className="flex gap-2">
+                                    <span>{Math.round(originalSegment.metrics.speechRate)} wpm</span>
+                                    {originalSegment.pauseBefore && (
+                                      <span className="text-orange-500">
+                                        {originalSegment.pauseBefore.type} ({originalSegment.pauseBefore.duration.toFixed(1)}s)
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           <div className="text-sm leading-relaxed">
                             {sentenceData.words.map((wordData, wordIndex) => {

@@ -11,7 +11,7 @@ export function TopHeader() {
         <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-purple-700 rounded flex items-center justify-center">
           <span className="text-white font-bold text-sm">V</span>
         </div>
-        <h1 className="text-lg font-semibold">Clipchamp</h1>
+        <h1 className="text-lg font-semibold">Magic Movie Lab</h1>
         <SidebarTrigger className="ml-2" />
       </div>
 

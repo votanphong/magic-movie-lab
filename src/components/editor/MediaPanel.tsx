@@ -1,6 +1,17 @@
-import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, MoreVertical, Plus, Copy, Trash2, Play } from "lucide-react";
+import { Upload, Music, Image as ImageIcon, Film, ChevronDown, ChevronLeft, MoreVertical, Plus, Copy, Trash2, Play, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRef, useEffect, useState } from "react";
+import { eventBus } from "@/services/eventBus";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store/store";
 import {
@@ -29,25 +40,78 @@ interface MediaFile {
   type: 'video' | 'audio' | 'image';
 }
 
+function AddToPlayerButton({ fileId, onAddToPlayer }: { fileId: string; onAddToPlayer: (id: string) => void }) {
+  const { currentVideo } = useSelector((state: RootState) => state.editor);
+  const [showRemoveDialog, setShowRemoveDialog] = useState(false);
+  const isInCanvas = currentVideo?.fileName === fileId;
+
+  const handleClick = () => {
+    if (isInCanvas) {
+      setShowRemoveDialog(true);
+    } else {
+      eventBus.emit('media:action', { action: 'add-to-player', mediaId: fileId });
+    }
+  };
+
+  const handleRemoveFromCanvas = () => {
+    eventBus.emit('video:remove-from-canvas', { fileId });
+    setShowRemoveDialog(false);
+  };
+
+  return (
+    <>
+      <Button 
+        variant="secondary" 
+        size="icon" 
+        className="h-7 w-7 bg-black/70 hover:bg-black/90"
+        onClick={handleClick}
+      >
+        {isInCanvas ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+      </Button>
+      
+      <AlertDialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove video from canvas?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove the video from the editor canvas but keep it in your media library.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveFromCanvas}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUpload, onMediaRemove, onMediaDuplicate, onAddToPlayer }: MediaPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [durations, setDurations] = useState<Record<string, string>>({});
-  const uploadProgress = useSelector((state: RootState) => state.media.uploadProgress);
+  const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
+  const [showDeleteDialog, setShowDeleteDialog] = useState<string | null>(null);
+  const { uploadProgress } = useSelector((state: RootState) => state.media);
 
   const handleBrowseFiles = () => {
     fileInputRef.current?.click();
   };
+
+
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
       onMediaUpload(files);
     }
-    // Reset input so the same file can be selected again
+    
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
+
+
 
   useEffect(() => {
     mediaFiles.forEach((file) => {
@@ -62,16 +126,30 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
             ...prev,
             [file.id]: `${minutes}:${seconds.toString().padStart(2, '0')}`
           }));
+          
+          // Generate thumbnail
+          if (!thumbnails[file.id]) {
+            video.currentTime = duration * 0.1;
+            video.onseeked = () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = 160;
+              canvas.height = 90;
+              const ctx = canvas.getContext('2d')!;
+              ctx.drawImage(video, 0, 0, 160, 90);
+              const thumbnail = canvas.toDataURL('image/jpeg', 0.8);
+              setThumbnails(prev => ({ ...prev, [file.id]: thumbnail }));
+            };
+          }
         };
         video.src = file.url;
       }
     });
-  }, [mediaFiles]);
+  }, [mediaFiles, durations, thumbnails]);
 
   if (!isOpen) return null;
 
   return (
-    <aside className="w-80 bg-background border-r border-border flex flex-col overflow-hidden">
+    <aside className="w-40 bg-background border-r border-border flex flex-col overflow-hidden">
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -143,13 +221,10 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                 <div className="aspect-video bg-muted rounded-lg overflow-hidden">
                   {file.type === 'video' ? (
                     <>
-                      <video 
-                        src={file.url}
+                      <img 
+                        src={thumbnails[file.id] || file.url}
                         className="w-full h-full object-cover pointer-events-none"
-                        preload="metadata"
-                        muted
-                        playsInline
-                        controls={false}
+                        alt={file.name}
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Button 
@@ -158,7 +233,7 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                           className="h-12 w-12 rounded-full bg-white/90 hover:bg-white"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onAddToPlayer(file.id);
+                            eventBus.emit('media:action', { action: 'add-to-player', mediaId: file.id });
                           }}
                         >
                           <Play className="h-6 w-6 text-black ml-1" />
@@ -215,11 +290,11 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="bg-popover">
-                        <DropdownMenuItem onClick={() => onMediaDuplicate(file.id)} className="cursor-pointer">
+                        <DropdownMenuItem onClick={() => eventBus.emit('media:action', { action: 'duplicate', mediaId: file.id })} className="cursor-pointer">
                           <Copy className="h-4 w-4 mr-2" />
                           Duplicate
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onMediaRemove(file.id)} className="cursor-pointer text-destructive">
+                        <DropdownMenuItem onClick={() => setShowDeleteDialog(file.id)} className="cursor-pointer text-destructive">
                           <Trash2 className="h-4 w-4 mr-2" />
                           Delete
                         </DropdownMenuItem>
@@ -229,14 +304,7 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
                   
                   {/* Add to player - bottom right */}
                   <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button 
-                      variant="secondary" 
-                      size="icon" 
-                      className="h-7 w-7 bg-black/70 hover:bg-black/90"
-                      onClick={() => onAddToPlayer(file.id)}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                    <AddToPlayerButton fileId={file.id} onAddToPlayer={onAddToPlayer} />
                   </div>
                 </div>
                 
@@ -269,6 +337,33 @@ export function MediaPanel({ isOpen, hasMedia, onClose, mediaFiles, onMediaUploa
           <p className="text-sm text-muted-foreground">Videos, audio, images, GIFs</p>
         </div>
       )}
+      
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={!!showDeleteDialog} onOpenChange={() => setShowDeleteDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete media permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the media file and all related resources from both local storage and cloud. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (showDeleteDialog) {
+                  eventBus.emit('media:delete-permanently', { mediaId: showDeleteDialog });
+                  setShowDeleteDialog(null);
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </aside>
   );
 }

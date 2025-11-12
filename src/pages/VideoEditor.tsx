@@ -1,10 +1,16 @@
 import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { EditorHeader } from "@/components/editor/EditorHeader";
 import { EditorSidebar } from "@/components/editor/EditorSidebar";
 import { MediaPanel } from "@/components/editor/MediaPanel";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { Timeline } from "@/components/editor/Timeline";
 import { EditingSidebar } from "@/components/editor/EditingSidebar";
+import { AIChatBox } from "@/components/editor/AIChatBox";
+import { TaskStatusPanel } from "@/components/TaskStatusPanel";
+import { eventBus } from "@/services/eventBus";
+import { projectEventHandler } from "@/services/projectEventHandler";
+import { uiEventHandler } from "@/services/uiEventHandler";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +28,7 @@ import {
   uploadMediaFiles,
   duplicateMediaFile,
   deleteMedia,
+  processVideoForCanvas,
 } from "@/store/mediaSlice";
 import {
   setActiveTab,
@@ -30,12 +37,14 @@ import {
   closeDeleteDialog,
   setCurrentVideo,
   setProcessingVideo,
+  setProcessingStatus,
 } from "@/store/editorSlice";
 import { useVideoUpload } from "@/hooks/useVideoUpload";
-import { getAllMediaFiles } from "@/lib/mediaDB";
+
 
 const VideoEditor = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const { processVideo } = useVideoUpload();
   
@@ -44,17 +53,99 @@ const VideoEditor = () => {
   const activeEditingPanel = useAppSelector((state) => state.editor.activeEditingPanel);
   const deleteDialogOpen = useAppSelector((state) => state.editor.deleteDialogOpen);
   const mediaToDelete = useAppSelector((state) => state.editor.mediaToDelete);
+  const processingStatus = useAppSelector((state) => state.editor.processingStatus);
+  const { currentProject } = useAppSelector((state) => state.project);
 
   useEffect(() => {
-    dispatch(loadMediaFromDB() as any);
-  }, [dispatch]);
+    // Initialize event system and logging
+    const initializeServices = async () => {
+      const { logger } = await import('@/services/logger');
+      await logger.init();
+      projectEventHandler.init();
+      uiEventHandler.init();
+    };
+    
+    initializeServices();
+    
+    // Check if project exists, if not redirect to home
+    if (!currentProject) {
+      navigate('/');
+      return;
+    }
+    
+    // Clean up IndexedDB on first load
+    const cleanupStorage = async () => {
+      try {
+        const { deleteProjectMedia } = await import('@/lib/mediaDB');
+        await deleteProjectMedia(currentProject.id);
+      } catch (error) {
+        console.error('Failed to cleanup storage:', error);
+      }
+    };
+    
+    cleanupStorage().then(() => {
+      dispatch(loadMediaFromDB(currentProject.id) as any);
+      eventBus.emit('project:loaded', { projectId: currentProject.id });
+    });
+  }, [dispatch, currentProject, navigate]);
+
+  const pollForTranscript = async (fileName: string) => {
+    const maxAttempts = 30; // 5 minutes with 10s intervals
+    let attempts = 0;
+    
+    const poll = async () => {
+      try {
+        const { projectService } = await import('@/services/projectService');
+        const status = await projectService.getTranscriptStatus(fileName);
+        
+        if (status.hasTranscript && status.transcriptUrl) {
+          // Load transcript
+          const transcriptResponse = await fetch(status.transcriptUrl);
+          const transcriptText = await transcriptResponse.text();
+          const transcriptData = JSON.parse(transcriptText);
+          
+          const segments = (transcriptData.Segments || transcriptData.segments || []).map((seg: any) => ({
+            text: seg.Text || seg.text || '',
+            startTime: seg.StartTime || seg.startTime || 0,
+            endTime: seg.EndTime || seg.endTime || 0,
+            confidence: seg.Confidence || seg.confidence || 0
+          }));
+          
+          const transcript = {
+            segments,
+            fullText: transcriptData.FullText || transcriptData.fullText || '',
+            language: transcriptData.Language || transcriptData.language || 'en'
+          };
+          
+          const { setVideoTranscript } = await import('@/store/editorSlice');
+          dispatch(setVideoTranscript(transcript));
+          
+          console.log('Transcript loaded automatically');
+          return;
+        }
+        
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 10000); // Poll every 10 seconds
+        }
+      } catch (error) {
+        console.error('Transcript polling failed:', error);
+      }
+    };
+    
+    // Start polling after a short delay
+    setTimeout(poll, 5000);
+  };
+
+
 
   const handleMediaUpload = async (files: FileList) => {
     await dispatch(uploadMediaFiles(files) as any);
+    eventBus.emit('file:upload', { files, target: 'media' });
   };
 
   const handleMediaRemove = (id: string) => {
-    dispatch(openDeleteDialog(id));
+    eventBus.emit('media:action', { action: 'delete', mediaId: id });
   };
 
   const confirmDelete = async () => {
@@ -70,106 +161,15 @@ const VideoEditor = () => {
   };
 
   const handleMediaDuplicate = async (id: string) => {
-    await dispatch(duplicateMediaFile(id) as any);
-    
-    toast({
-      title: "Media duplicated",
-      description: "A copy has been created.",
-    });
+    eventBus.emit('media:action', { action: 'duplicate', mediaId: id });
   };
 
   const handleAddToPlayer = async (id: string) => {
-    const file = mediaFiles.find(f => f.id === id);
-    
-    if (!file || file.type !== 'video') {
-      toast({
-        title: "Not supported",
-        description: "Only video files can be added to the player.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    try {
-      const storedFiles = await getAllMediaFiles();
-      const storedFile = storedFiles.find(f => f.id === id);
-      
-      if (storedFile) {
-        const videoUrl = URL.createObjectURL(storedFile.blob);
-        
-        // Get video metadata
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.onloadedmetadata = async () => {
-          // Check for existing transcript
-          const { transcriptStorage } = await import('@/lib/transcriptStorage');
-          const cacheKey = `${storedFile.name}_${storedFile.blob.size}_en-US`;
-          const existingTranscript = transcriptStorage.load(cacheKey);
-          
-          dispatch(setCurrentVideo({
-            videoUrl,
-            fileName: storedFile.name,
-            frames: [],
-            duration: video.duration,
-            transcript: existingTranscript || undefined
-          }));
-          
-          // Extract frames using FFmpeg
-          const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
-          
-
-          
-          // Extract frames using WebCodecs
-          setTimeout(async () => {
-            try {
-              dispatch(setProcessingVideo(true));
-              
-              const { webCodecsFrameExtractor } = await import('@/services/webCodecsFrameExtractor');
-              const cacheKey = `${storedFile.name}_${storedFile.blob.size}_1`;
-              
-              // Extract 10 frames initially
-              let frames = await webCodecsFrameExtractor.extractFrames(videoFile, 20);
-              
-              // Set up callback for additional frames from worker
-              webCodecsFrameExtractor.onFramesUpdated((updatedFrames) => {
-                dispatch(setCurrentVideo({
-                  videoUrl,
-                  fileName: storedFile.name,
-                  frames: updatedFrames,
-                  duration: video.duration
-                }));
-              });
-              
-              dispatch(setCurrentVideo({
-                videoUrl,
-                fileName: storedFile.name,
-                frames,
-                duration: video.duration
-              }));
-            } catch (error) {
-              console.error('Frame extraction failed:', error);
-            } finally {
-              dispatch(setProcessingVideo(false));
-            }
-          }, 100);
-        };
-        video.src = videoUrl;
-        
-        toast({
-          title: "Video loaded",
-          description: `${file.name} has been loaded to the player.`,
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to load video to player.",
-        variant: "destructive"
-      });
-    }
+    eventBus.emit('media:action', { action: 'add-to-player', mediaId: id });
   };
 
-  const hasMedia = mediaFiles.length > 0;
+  const currentVideo = useAppSelector((state) => state.editor.currentVideo);
+  const hasMedia = mediaFiles.length > 0 || currentVideo !== null;
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -179,22 +179,12 @@ const VideoEditor = () => {
           activeTab={activeTab} 
           onTabChange={(tab) => dispatch(setActiveTab(tab))} 
         />
-        <MediaPanel 
-          isOpen={activeTab === "media"} 
-          hasMedia={hasMedia} 
-          onClose={() => dispatch(setActiveTab(""))}
-          mediaFiles={mediaFiles}
-          onMediaUpload={handleMediaUpload}
-          onMediaRemove={handleMediaRemove}
-          onMediaDuplicate={handleMediaDuplicate}
-          onAddToPlayer={handleAddToPlayer}
-        />
-        <div className={`flex-1 flex flex-col overflow-hidden min-h-0 transition-all duration-300 ${activeEditingPanel ? 'mr-96' : 'mr-16'}`}>
-          <EditorCanvas hasMedia={hasMedia} />
-          <Timeline hasMedia={hasMedia} />
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0" style={{ marginRight: activeEditingPanel ? '384px' : '64px' }}>
+          <EditorCanvas hasMedia={currentVideo !== null} />
+          <Timeline />
         </div>
         <EditingSidebar 
-          hasMedia={hasMedia} 
+          hasMedia={currentVideo !== null} 
           activePanel={activeEditingPanel}
           onPanelChange={(panel) => dispatch(setActiveEditingPanel(panel))}
         />
@@ -214,6 +204,9 @@ const VideoEditor = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      {currentProject && <AIChatBox projectId={currentProject.id} />}
+      <TaskStatusPanel />
     </div>
   );
 };

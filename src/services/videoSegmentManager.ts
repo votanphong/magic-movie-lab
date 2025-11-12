@@ -19,14 +19,14 @@ class VideoSegmentManager {
   }
 
   setSegments(transcriptSegments: any[]) {
-    this.segments = transcriptSegments.flatMap((segment, segmentIndex) => {
+    this.segments = (transcriptSegments || []).flatMap((segment, segmentIndex) => {
       const sentences = segment.text.split(/(?<=\.\s)/).filter(s => s.trim());
       const segmentDuration = segment.endTime - segment.startTime;
       
       return sentences.map((sentence, sentenceIndex) => ({
         id: `${segmentIndex}-${sentenceIndex}`,
-        startTime: segment.startTime + (sentenceIndex / sentences.length) * segmentDuration,
-        endTime: segment.startTime + ((sentenceIndex + 1) / sentences.length) * segmentDuration,
+        startTime: (segment?.startTime || 0) + (sentenceIndex / sentences.length) * segmentDuration,
+        endTime: (segment?.startTime || 0) + ((sentenceIndex + 1) / sentences.length) * segmentDuration,
         text: sentence.trim(),
         originalIndex: segmentIndex * 100 + sentenceIndex
       }));

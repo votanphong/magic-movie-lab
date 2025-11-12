@@ -12,13 +12,13 @@ export function SubtitleOverlay({ currentTime, isVisible }: SubtitleOverlayProps
   const [currentSubtitle, setCurrentSubtitle] = useState<string>('');
 
   useEffect(() => {
-    if (!currentVideo?.transcript || !isVisible) {
+    if (!currentVideo?.transcript?.segments || !isVisible) {
       setCurrentSubtitle('');
       return;
     }
 
     const segment = currentVideo.transcript.segments.find(
-      (seg) => currentTime >= seg.startTime && currentTime <= seg.endTime
+      (seg) => seg && currentTime >= seg.startTime && currentTime <= seg.endTime
     );
 
     setCurrentSubtitle(segment?.text || '');

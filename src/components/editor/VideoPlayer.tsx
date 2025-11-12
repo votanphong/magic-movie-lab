@@ -5,6 +5,7 @@ import { SubtitleOverlay } from './SubtitleOverlay';
 import { Button } from '@/components/ui/button';
 import { Subtitles } from 'lucide-react';
 import { setCurrentTime } from '@/store/editorSlice';
+import { eventBus, PlaybackEvent } from '@/services/eventBus';
 
 export function VideoPlayer() {
   const dispatch = useDispatch();
@@ -14,28 +15,55 @@ export function VideoPlayer() {
 
   useEffect(() => {
     console.log('VideoPlayer: currentVideo changed:', currentVideo);
-    if (currentVideo && videoRef.current) {
+    if (currentVideo?.videoUrl && videoRef.current) {
       console.log('VideoPlayer: Setting video src:', currentVideo.videoUrl);
-      videoRef.current.src = currentVideo.videoUrl;
+      
+      const video = videoRef.current;
+      video.src = currentVideo.videoUrl;
+      
+      const handleLoadedData = () => {
+        console.log('VideoPlayer: Video loaded successfully');
+      };
+      
+      const handleError = (e: Event) => {
+        console.error('VideoPlayer: Video load error:', e);
+        console.error('VideoPlayer: Video error details:', video.error);
+      };
       
       const handleTimeUpdate = () => {
-        if (videoRef.current) {
-          dispatch(setCurrentTime(videoRef.current.currentTime));
+        if (video) {
+          dispatch(setCurrentTime(video.currentTime));
         }
       };
       
-      videoRef.current.addEventListener('timeupdate', handleTimeUpdate);
+      video.addEventListener('loadeddata', handleLoadedData);
+      video.addEventListener('error', handleError);
+      video.addEventListener('timeupdate', handleTimeUpdate);
       
       return () => {
-        videoRef.current?.removeEventListener('timeupdate', handleTimeUpdate);
+        video.removeEventListener('loadeddata', handleLoadedData);
+        video.removeEventListener('error', handleError);
+        video.removeEventListener('timeupdate', handleTimeUpdate);
       };
     }
-  }, [currentVideo]);
+  }, [currentVideo?.videoUrl, dispatch]);
+
+  useEffect(() => {
+    const handlePlayback = (data: PlaybackEvent) => {
+      if (videoRef.current && data.action === 'seek' && data.time !== undefined) {
+        videoRef.current.currentTime = data.time;
+        videoRef.current.play().catch(() => {});
+      }
+    };
+
+    eventBus.on('playback:action', handlePlayback);
+    return () => eventBus.off('playback:action', handlePlayback);
+  }, []);
 
   useEffect(() => {
     if (videoRef.current) {
       if (isPlaying) {
-        videoRef.current.play();
+        videoRef.current.play().catch(() => {});
       } else {
         videoRef.current.pause();
       }
@@ -59,11 +87,7 @@ export function VideoPlayer() {
         ref={videoRef}
         className="w-full h-full object-contain"
         preload="metadata"
-        onTimeUpdate={() => {
-          if (videoRef.current) {
-            dispatch(setCurrentTime(videoRef.current.currentTime));
-          }
-        }}
+        controls={false}
       />
       
       {currentVideo?.transcript && (

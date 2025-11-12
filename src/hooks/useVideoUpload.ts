@@ -7,30 +7,24 @@ export const useVideoUpload = () => {
   const dispatch = useDispatch();
 
   const processVideo = useCallback(async (file: File) => {
-    console.log('useVideoUpload: processVideo called with file:', file);
     try {
       dispatch(setProcessingVideo(true));
-      console.log('useVideoUpload: Initializing FFmpeg...');
       
-      await ffmpegService.initialize();
-      console.log('useVideoUpload: FFmpeg initialized, extracting frames and duration...');
-      
-      const [frames, duration] = await Promise.all([
-        ffmpegService.extractFrames(file, 12),
-        ffmpegService.getVideoDuration(file)
-      ]);
-
-      console.log('useVideoUpload: Frames and duration extracted. Frames:', frames.length, 'Duration:', duration);
-      console.log('useVideoUpload: Dispatching setCurrentVideo...');
-      
+      const duration = await ffmpegService.getVideoDuration(file);
       const videoUrl = URL.createObjectURL(file);
+      
       dispatch(setCurrentVideo({
         videoUrl,
         fileName: file.name,
-        frames,
+        frames: [],
         duration
       }));
-      console.log('useVideoUpload: Video processed successfully');
+      
+      console.log('Emitting video:added-to-canvas event');
+      const { eventBus } = await import('@/services/eventBus');
+      eventBus.emit('video:added-to-canvas', { file });
+      console.log('Event emitted');
+      
     } catch (error) {
       console.error('Error processing video:', error);
     } finally {

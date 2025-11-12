@@ -7,15 +7,19 @@ interface UploadProgress {
 class AzureUploadService {
   private baseUrl = 'http://localhost:5025/api';
 
-  async uploadVideo(file: File, onProgress: (progress: UploadProgress) => void): Promise<string> {
-    // Get SAS token
-    const sasResponse = await fetch(`${this.baseUrl}/upload/generate-sas`, {
+  async uploadVideo(file: File, onProgress: (progress: UploadProgress) => void, projectId?: string): Promise<string> {
+    if (!projectId) {
+      throw new Error('Project ID is required for video upload');
+    }
+    
+    // Get SAS token using project-based endpoint
+    const sasResponse = await fetch(`${this.baseUrl}/project/${projectId}/upload`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileName: file.name })
+      body: JSON.stringify({ fileName: file.name, projectId })
     });
     
-    const { videoId, sasUrl } = await sasResponse.json();
+    const { sasUrl } = await sasResponse.json();
 
     // Upload to Azure Blob Storage
     const xhr = new XMLHttpRequest();
@@ -38,18 +42,15 @@ class AzureUploadService {
           video.preload = 'metadata';
           video.onloadedmetadata = async () => {
             // Notify backend of completion
-            await fetch(`${this.baseUrl}/upload/upload-complete`, {
+            await fetch(`${this.baseUrl}/project/${projectId}/upload-complete`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                videoId,
-                blobUri: sasUrl.split('?')[0], // Remove SAS token from URI
-                size: file.size,
-                duration: video.duration
+                fileName: file.name
               })
             });
             
-            resolve(videoId);
+            resolve(projectId);
           };
           video.src = URL.createObjectURL(file);
         } else {

@@ -41,6 +41,7 @@ class AzureSpeechService {
       { code: 'ar-SA', name: 'Arabic', displayName: 'Arabic (Saudi Arabia)' },
       { code: 'hi-IN', name: 'Hindi', displayName: 'Hindi (India)' },
       { code: 'ru-RU', name: 'Russian', displayName: 'Russian (Russia)' },
+      { code: 'vi-VN', name: 'Vietnamese', displayName: 'Vietnamese (Vietnam)' },
     ];
   }
 
