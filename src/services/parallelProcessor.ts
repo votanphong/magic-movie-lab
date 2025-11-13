@@ -41,10 +41,10 @@ class ParallelProcessor {
     }
   }
 
-  async processFrameExtraction(videoBlob: ArrayBuffer, frameCount: number = 12): Promise<string[]> {
+  async processFrameExtraction(videoBlob: ArrayBuffer, frameCount: number = 12, startOffset: number = 0): Promise<string[]> {
     const taskId = `frames-${Date.now()}`;
     const safeFrameCount = Math.min(frameCount, 12);
-    console.log('[Event]ProcessFrames: Starting frame extraction, count:', safeFrameCount);
+    console.log('[Event]ProcessFrames: Starting frame extraction, count:', safeFrameCount, 'offset:', startOffset);
     this.trackTask(taskId, 'frames');
     
     eventBus.emit('worker:task-started', { taskId, type: 'frames' });
@@ -150,7 +150,7 @@ class ParallelProcessor {
     }
   }
 
-  private async extractFrames(videoBlob: ArrayBuffer, frameCount: number = 12): Promise<string[]> {
+  private async extractFrames(videoBlob: ArrayBuffer, frameCount: number = 12, startOffset: number = 0): Promise<string[]> {
     const safeFrameCount = Math.min(frameCount, 12);
     
     try {
@@ -158,8 +158,8 @@ class ParallelProcessor {
       const videoFile = new File([videoBlob], `temp_${Date.now()}.mp4`, { type: 'video/mp4' });
       
       const frameUrls = await ffmpegService.extractFrames(videoFile, safeFrameCount, (progress) => {
-        taskManager.updateTask(`frames-${Date.now()}`, { progress });
-      });
+        taskManager.updateTask(taskId, { progress });
+      }, startOffset);
       
       const { memoryMonitor } = await import('./memoryMonitor');
       memoryMonitor.forceGarbageCollection();

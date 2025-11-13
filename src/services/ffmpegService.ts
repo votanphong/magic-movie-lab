@@ -25,10 +25,8 @@ class FFmpegService {
 
         this.instances.set(videoId, ffmpeg);
         this.loadedInstances.add(videoId);
-        // FFmpeg instance created successfully
         return ffmpeg;
       } catch (error) {
-        // Failed to load from this CDN, try next
         if (baseURL === cdnUrls[cdnUrls.length - 1]) {
           throw new Error(`Failed to load FFmpeg from all CDNs: ${error}`);
         }
@@ -50,7 +48,7 @@ class FFmpegService {
     }
   }
 
-  async extractFrames(videoFile: File, frameCount: number = 8, onProgress?: (progress: number) => void): Promise<string[]> {
+  async extractFrames(videoFile: File, frameCount: number = 8, onProgress?: (progress: number) => void, startOffset: number = 0): Promise<string[]> {
     const videoId = videoFile.name;
     const ffmpeg = await this.getOrCreateInstance(videoId);
 
@@ -61,8 +59,8 @@ class FFmpegService {
     
     try {
       for (let i = 0; i < frameCount; i++) {
-        const outputName = `frame_${i}.jpg`;
-        const timeSeconds = (i / (frameCount - 1)) * 30;
+        const outputName = `frame_${startOffset + i}.jpg`;
+        const timeSeconds = ((startOffset + i) / (frameCount - 1)) * 30;
         
         await ffmpeg.exec([
           '-i', inputName,

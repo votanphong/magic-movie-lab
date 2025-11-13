@@ -146,13 +146,8 @@ class ProjectEventHandler {
     console.log('[Event]VideoAddedToCanvas: Uploading video first');
     await this.uploadVideoFile(data.file);
     
-    console.log('[Event]VideoAddedToCanvas: Starting parallel audio extraction and frame extraction');
-    const videoBuffer = await data.file.arrayBuffer();
-    
-    Promise.all([
-      this.extractAudioAndTranscribe(data.file),
-      this.extractFramesParallel(videoBuffer, data.file.name)
-    ]);
+    console.log('[Event]VideoAddedToCanvas: Starting audio extraction only');
+    this.extractAudioAndTranscribe(data.file);
   }
 
   private async checkAndProcessVideo(file: File): Promise<void> {
@@ -208,9 +203,25 @@ class ProjectEventHandler {
     console.log('[Event]ExtractFrames: Starting frame extraction for', fileName);
     try {
       await memoryMonitor.throttleIfNeeded();
-      const frames = await parallelProcessor.processFrameExtraction(videoBuffer, 12);
-      console.log('[Event]ExtractFrames: Extracted', frames.length, 'frames successfully');
-      eventBus.emit('ui:load-frames', frames);
+      
+      const batchSize = 12;
+      let allFrames: string[] = [];
+      let batch = 0;
+      
+      while (true) {
+        const frames = await parallelProcessor.processFrameExtraction(videoBuffer, batchSize, batch * batchSize);
+        console.log('[Event]ExtractFrames: Batch', batch, 'extracted', frames.length, 'frames');
+        
+        if (frames.length === 0) break;
+        
+        allFrames = [...allFrames, ...frames];
+        eventBus.emit('ui:load-frames', allFrames);
+        
+        if (frames.length < batchSize) break;
+        batch++;
+      }
+      
+      console.log('[Event]ExtractFrames: Total extracted', allFrames.length, 'frames');
     } catch (error) {
       console.error('[Event]ExtractFrames: Frame extraction failed:', error);
     }

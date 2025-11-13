@@ -80,17 +80,14 @@ export function Timeline() {
       const audioBlob = await response.blob();
       setAudioBlob(audioBlob);
       
-      // Create audio element for playback
       const audio = new Audio(URL.createObjectURL(audioBlob));
       setAudioElement(audio);
       
-      // Mute video and use extracted audio instead
       const videoElement = document.querySelector('video');
       if (videoElement) {
         videoElement.muted = true;
       }
       
-      // Initialize SiriWave
       initializeSiriWave();
     } catch (error) {
       console.error('Audio loading failed:', error);
@@ -143,19 +140,27 @@ export function Timeline() {
     URL.revokeObjectURL(url);
   };
 
-  const handleMuteToggle = async () => {
-    if (audioElement) {
-      if (isMuted) {
+  const handleMuteToggle = () => {
+    setIsMuted(!isMuted);
+  };
+  
+  useEffect(() => {
+    if (!audioElement) return;
+    
+    const video = document.querySelector('video');
+    if (!video) return;
+    
+    const syncAudio = () => {
+      if (!isMuted && isPlaying) {
+        audioElement.currentTime = video.currentTime;
         audioElement.play();
-        audioElement.currentTime = document.querySelector('video')?.currentTime || 0;
       } else {
         audioElement.pause();
       }
-      setIsMuted(!isMuted);
-      const { eventBus } = await import('@/services/eventBus');
-      eventBus.emit('audio:mute-toggle', { muted: !isMuted });
-    }
-  };
+    };
+    
+    syncAudio();
+  }, [isPlaying, isMuted, audioElement]);
 
   const handleExtractVocal = async () => {
     if (!currentVideo) return;

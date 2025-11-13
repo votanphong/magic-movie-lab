@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => ({
     exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util']
   },
   worker: {
-    format: 'es'
+    format: 'es',
+    plugins: () => [react()]
   },
 }));

@@ -38,8 +38,10 @@ import {
   setCurrentVideo,
   setProcessingVideo,
   setProcessingStatus,
+  loadProjectState,
 } from "@/store/editorSlice";
 import { useVideoUpload } from "@/hooks/useVideoUpload";
+import { projectStorage } from "@/services/projectStorage";
 
 
 const VideoEditor = () => {
@@ -83,8 +85,23 @@ const VideoEditor = () => {
       }
     };
     
-    cleanupStorage().then(() => {
+    cleanupStorage().then(async () => {
       dispatch(loadMediaFromDB(currentProject.id) as any);
+      
+      const savedState = projectStorage.load(currentProject.id);
+      if (savedState) {
+        dispatch(loadProjectState(savedState));
+        
+        if (savedState.currentVideo?.fileName) {
+          const { projectService } = await import('@/services/projectService');
+          const resources = await projectService.getProjectResources(currentProject.id);
+          
+          if (resources.audioUrl) {
+            eventBus.emit('ui:load-audio', { url: resources.audioUrl });
+          }
+        }
+      }
+      
       eventBus.emit('project:loaded', { projectId: currentProject.id });
     });
   }, [dispatch, currentProject, navigate]);
@@ -169,7 +186,14 @@ const VideoEditor = () => {
   };
 
   const currentVideo = useAppSelector((state) => state.editor.currentVideo);
+  const currentTime = useAppSelector((state) => state.editor.currentTime);
   const hasMedia = mediaFiles.length > 0 || currentVideo !== null;
+  
+  useEffect(() => {
+    if (currentProject && currentVideo) {
+      projectStorage.save(currentProject.id, { currentVideo, currentTime });
+    }
+  }, [currentVideo, currentTime, currentProject]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">

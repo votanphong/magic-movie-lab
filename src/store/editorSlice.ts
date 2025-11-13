@@ -71,6 +71,10 @@ const editorSlice = createSlice({
     setCurrentVideo: (state, action: PayloadAction<VideoFile>) => {
       state.currentVideo = action.payload;
     },
+    loadProjectState: (state, action: PayloadAction<{ currentVideo: VideoFile | null; currentTime: number }>) => {
+      state.currentVideo = action.payload.currentVideo;
+      state.currentTime = action.payload.currentTime;
+    },
     setProcessingVideo: (state, action: PayloadAction<boolean>) => {
       state.isProcessingVideo = action.payload;
     },
@@ -121,6 +125,6 @@ const editorSlice = createSlice({
   },
 });
 
-export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionProgress, setTranscriptionLanguage, setVideoTranscript, reorderTranscriptSegments, updateVideoSegments, setProcessingStatus } = editorSlice.actions;
+export const { setActiveTab, setActiveEditingPanel, openDeleteDialog, closeDeleteDialog, setCurrentVideo, setProcessingVideo, clearCurrentVideo, togglePlayPause, setPlaying, setCurrentTime, setTranscribing, setTranscriptionProgress, setTranscriptionLanguage, setVideoTranscript, reorderTranscriptSegments, updateVideoSegments, setProcessingStatus, loadProjectState } = editorSlice.actions;
 
 export default editorSlice.reducer;

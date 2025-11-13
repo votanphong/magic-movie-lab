@@ -22,11 +22,13 @@ export const FrameStrip = memo(({ frames, duration }: FrameStripProps) => {
         <div 
           key={index}
           className="flex-1 border-r border-primary/20 last:border-r-0 overflow-hidden"
+          style={{ minWidth: '1px' }}
         >
           <img 
             src={frame} 
             alt={`Frame ${index}`}
             className="w-full h-full object-cover"
+            style={{ imageRendering: 'auto' }}
           />
         </div>
       ))}
