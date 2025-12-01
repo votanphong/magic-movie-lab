@@ -1,18 +1,33 @@
 import { api } from '../lib/api';
 import { requireCurrentProjectId } from '../lib/projectContext';
 
+export interface ProjectConfig {
+  targetPlatform?: string;
+  targetDuration?: number;
+  emotionalGoal?: string;
+  nonNegotiables?: string;
+}
+
 export interface Project {
   id: string;
   name: string;
+  description: string;
   hasTranscript: boolean;
   hasVocal: boolean;
   hasVocalTuning: boolean;
   hasVideoIndexer: boolean;
+  autoExtractTranscript: boolean;
+  defaultTranscriptLanguage: string;
   createdAt: string;
+  config?: ProjectConfig;
 }
 
 export interface CreateProjectRequest {
   name: string;
+  description?: string;
+  autoExtractTranscript?: boolean;
+  defaultTranscriptLanguage?: string;
+  config?: ProjectConfig;
 }
 
 export interface UploadVideoRequest {
@@ -41,11 +56,23 @@ export const projectService = {
     return response.data;
   },
 
-  async getProjectResources(projectId?: string, forceRefresh = false): Promise<{ videoUrl?: string; proxyVideoUrl?: string; transcriptUrl?: string; audioUrl?: string }> {
+  async getProjectResources(projectId?: string, forceRefresh = false): Promise<{
+    videoUrl?: string;
+    proxyVideoUrl?: string;
+    transcriptUrl?: string;
+    audioUrl?: string;
+    uploadedVideos?: Array<{ fileName: string; url: string; url480p?: string; transcriptUrl?: string; hasEmbeddings?: boolean }>;
+    workingVideoUrl?: string;
+    workingTranscriptUrl?: string;
+    frameUrls?: string[];
+  }> {
     if (!projectId) {
       throw new Error('Project ID is required for getProjectResources');
     }
-    const url = forceRefresh ? `/project/${projectId}/resources?refresh=true` : `/project/${projectId}/resources`;
+    const timestamp = Date.now();
+    const url = forceRefresh
+      ? `/project/${projectId}/resources?refresh=true&_t=${timestamp}`
+      : `/project/${projectId}/resources?_t=${timestamp}`;
     const response = await api.get(url);
     return response.data;
   },
@@ -57,9 +84,10 @@ export const projectService = {
     return response.data;
   },
 
-  async notifyUploadComplete(fileName: string, projectId?: string): Promise<void> {
+  async notifyUploadComplete(fileName: string, projectId?: string): Promise<{ message: string; videoId: string }> {
     const id = projectId || requireCurrentProjectId();
-    await api.post(`/project/${id}/upload-complete`, { fileName });
+    const response = await api.post(`/project/${id}/upload-complete`, { fileName });
+    return response.data;
   },
 
   async extractTranscript(fileName: string, language?: string, overwrite = false, projectId?: string): Promise<void> {
@@ -109,7 +137,7 @@ export const projectService = {
   async deleteProject(projectId: string): Promise<void> {
     // Delete from backend (Azure container and table storage)
     await api.delete(`/project/${projectId}`);
-    
+
     // Clean up local IndexedDB storage
     try {
       const { deleteProjectMedia } = await import('@/lib/mediaDB');
@@ -136,6 +164,11 @@ export const projectService = {
     await api.delete(`/project/${id}/media/${mediaId}`);
   },
 
+  async deleteVideo(fileName: string, projectId?: string): Promise<void> {
+    const id = projectId || requireCurrentProjectId();
+    await api.delete(`/project/${id}/video/${encodeURIComponent(fileName)}`);
+  },
+
   async searchTranscript(query: string, projectId?: string): Promise<{ text: string; startTime: number; endTime: number; highlightedText: string }[]> {
     const id = projectId || requireCurrentProjectId();
     const response = await api.post(`/project/${id}/search-transcript`, { query });
@@ -146,5 +179,31 @@ export const projectService = {
     const id = projectId || requireCurrentProjectId();
     const response = await api.post(`/project/${id}/ai-chat`, { message });
     return response.data.response || '';
+  },
+
+  async extractSegment(fileName: string, startTime: number, endTime: number, projectId?: string): Promise<{ workingVideoUrl: string }> {
+    const id = projectId || requireCurrentProjectId();
+    const response = await api.post(`/project/${id}/extract-segment`, { fileName, startTime, endTime });
+    return response.data;
+  },
+
+  async get480pVideoUrl(fileName: string, projectId?: string): Promise<{ url: string }> {
+    const id = projectId || requireCurrentProjectId();
+    const response = await api.get(`/project/${id}/video/${fileName}/480p`);
+    return response.data;
+  },
+
+  async updateEditingTranscript(transcript: any, projectId?: string): Promise<void> {
+    const id = projectId || requireCurrentProjectId();
+    await api.post(`/project/${id}/editing-transcript`, { transcript });
+  },
+
+  async generateEmbeddings(fileName: string, projectId?: string): Promise<void> {
+    const id = projectId || requireCurrentProjectId();
+    await api.post(`/project/${id}/generate-embeddings`, { fileName });
+  },
+
+  async testAIAnalysis(projectId: string): Promise<void> {
+    await api.post(`/project/${projectId}/test-ai-analysis`);
   }
 };

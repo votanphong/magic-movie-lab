@@ -3,14 +3,11 @@ import { store } from '@/store/store';
 import { setCurrentVideo, setVideoTranscript } from '@/store/editorSlice';
 
 class UIEventHandler {
-  private thumbnailGenerated = false;
-
   private initialized = false;
 
   init(): void {
     if (this.initialized) return;
     this.initialized = true;
-    this.thumbnailGenerated = false;
     eventBus.on('ui:load-video', this.handleLoadVideo.bind(this));
     eventBus.on('ui:load-audio', this.handleLoadAudio.bind(this));
     eventBus.on('ui:load-transcript', this.handleLoadTranscript.bind(this));
@@ -24,6 +21,15 @@ class UIEventHandler {
     eventBus.on('ui:remove-from-canvas', this.handleRemoveFromCanvas.bind(this));
     eventBus.on('ui:media-deleted', this.handleMediaDeleted.bind(this));
     eventBus.on('ai:search', this.handleAISearch.bind(this));
+    eventBus.on('video:import', this.handleVideoImport.bind(this));
+    eventBus.on('video:select', this.handleVideoSelect.bind(this));
+    eventBus.on('video:delete', this.handleVideoDelete.bind(this));
+    eventBus.on('video:extract-segment', this.handleExtractSegment.bind(this));
+    eventBus.on('video:reorder-segments', this.handleReorderSegments.bind(this));
+    eventBus.on('video:delete-segment', this.handleDeleteSegment.bind(this));
+    eventBus.on('video:save-composition', this.handleSaveComposition.bind(this));
+    eventBus.on('video:generate-composition', this.handleGenerateComposition.bind(this));
+    eventBus.on('video:undo-composition', this.handleUndoComposition.bind(this));
   }
 
   private handleLoadVideo(data: { url: string }): void {
@@ -45,58 +51,6 @@ class UIEventHandler {
         frames: [],
         duration: 0
       }));
-    }
-    
-    // Generate thumbnail and add to media panel
-    this.generateThumbnailForVideo(data.url);
-  }
-
-  private async generateThumbnailForVideo(videoUrl: string): Promise<void> {
-    if (this.thumbnailGenerated) return;
-    this.thumbnailGenerated = true;
-    
-    try {
-      const video = document.createElement('video');
-      video.crossOrigin = 'anonymous';
-      video.preload = 'metadata';
-      
-      video.onloadedmetadata = () => {
-        video.currentTime = Math.min(5, video.duration / 2);
-      };
-      
-      video.onseeked = async () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 320;
-        canvas.height = 180;
-        const ctx = canvas.getContext('2d');
-        
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          
-          canvas.toBlob(async (blob) => {
-            if (blob) {
-              const { addMediaFiles } = await import('@/store/mediaSlice');
-              const { store } = await import('@/store/store');
-              const currentProject = store.getState().project.currentProject;
-              
-              if (currentProject) {
-                const mediaFile = {
-                  id: `loaded-video-${currentProject.id}`,
-                  name: 'Loaded Video',
-                  type: 'video' as const,
-                  url: URL.createObjectURL(blob)
-                };
-                
-                store.dispatch(addMediaFiles([mediaFile]));
-              }
-            }
-          }, 'image/jpeg', 0.8);
-        }
-      };
-      
-      video.src = videoUrl;
-    } catch (error) {
-      console.error('Failed to generate thumbnail:', error);
     }
   }
 
@@ -202,21 +156,25 @@ class UIEventHandler {
       const storedFile = storedFiles.find(f => f.id === data.mediaId);
       
       if (storedFile) {
-        const videoUrl = URL.createObjectURL(storedFile.blob);
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.onloadedmetadata = () => {
-          store.dispatch(setCurrentVideo({
-            videoUrl,
-            fileName: storedFile.name,
-            frames: [],
-            duration: video.duration
-          }));
-          
-          const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
-          eventBus.emit('video:added-to-canvas', { file: videoFile });
-        };
-        video.src = videoUrl;
+        const { videoFileCache } = await import('./videoFileCache');
+        const videoFile = new File([storedFile.blob], storedFile.name, { type: storedFile.blob.type });
+        await videoFileCache.storeFile(data.mediaId, videoFile);
+        
+        store.dispatch(setCurrentVideo({
+          videoUrl: file.url,
+          fileName: file.name,
+          frames: [],
+          duration: 0
+        }));
+        
+        eventBus.emit('video:added-to-canvas', { file: videoFile });
+      } else {
+        store.dispatch(setCurrentVideo({
+          videoUrl: file.url,
+          fileName: file.name,
+          frames: [],
+          duration: 0
+        }));
       }
     } catch (error) {
       console.error('Failed to add to player:', error);
@@ -275,6 +233,400 @@ class UIEventHandler {
       eventBus.emit('ai:search-results', { results });
     } catch (error) {
       eventBus.emit('ai:search-results', { results: [], error: String(error) });
+    }
+  }
+
+  private async handleVideoImport(data: { file: File }): Promise<void> {
+    console.log('[BLOB DEBUG] handleVideoImport started:', { fileName: data.file.name, fileSize: data.file.size });
+    
+    // All videos are now treated as large files and uploaded via Azure
+    console.log('[BLOB DEBUG] Routing to Azure upload (no size limit)');
+    const state = store.getState();
+    const currentProject = state.project.currentProject;
+    if (!currentProject) return;
+    
+    const { uploadMediaFiles } = await import('@/store/mediaSlice');
+    const fileList = new DataTransfer();
+    fileList.items.add(data.file);
+    store.dispatch(uploadMediaFiles(fileList.files) as any);
+    return;
+  }
+
+  private async handleVideoImportOld(data: { file: File }): Promise<void> {
+    const { ffmpegService } = await import('./ffmpegService');
+    const { addImportedVideo, setCurrentVideo } = await import('@/store/editorSlice');
+    const { videoFileCache } = await import('./videoFileCache');
+    
+    const tempUrl = URL.createObjectURL(data.file);
+    console.log('[BLOB DEBUG] Created temp URL for metadata:', tempUrl);
+    const videoElement = document.createElement('video');
+    videoElement.preload = 'metadata';
+    
+    const duration = await new Promise<number>((resolve) => {
+      videoElement.onloadedmetadata = () => {
+        resolve(videoElement.duration);
+      };
+      videoElement.src = tempUrl;
+    });
+    
+    videoElement.src = '';
+    console.log('[BLOB DEBUG] Metadata loaded, cleared video src, revoking temp URL:', tempUrl);
+    URL.revokeObjectURL(tempUrl);
+    
+    console.log('[BLOB DEBUG] Starting video resize to 480p...');
+    const resizedBlob = await ffmpegService.resizeVideoForPlayer(data.file);
+    console.log('[BLOB DEBUG] Video resize completed, blob size:', resizedBlob.size);
+    const resizedUrl = URL.createObjectURL(resizedBlob);
+    console.log('[BLOB DEBUG] Created resized blob URL:', { url: resizedUrl, blobSize: resizedBlob.size, blobType: resizedBlob.type });
+    
+    const videoId = Date.now().toString();
+    const resizedFile = new File([resizedBlob], data.file.name, { type: 'video/mp4' });
+    await videoFileCache.storeFile(videoId, resizedFile);
+    console.log('[BLOB DEBUG] Stored in videoFileCache:', videoId);
+    
+    const video = {
+      id: videoId,
+      name: data.file.name,
+      url: resizedUrl
+    };
+    
+    store.dispatch(addImportedVideo(video));
+    console.log('[BLOB DEBUG] Dispatched addImportedVideo with URL:', resizedUrl);
+    store.dispatch(setCurrentVideo({
+      videoUrl: resizedUrl,
+      fileName: video.name,
+      frames: [],
+      duration
+    }));
+    console.log('[BLOB DEBUG] Dispatched setCurrentVideo with URL:', resizedUrl);
+    
+    console.log('[BLOB DEBUG] Starting background upload and processing...');
+    (async () => {
+      try {
+        const state = store.getState();
+        const currentProject = state.project.currentProject;
+        if (!currentProject) return;
+        
+        const { projectService } = await import('./projectService');
+        
+        console.log('[BLOB DEBUG] Uploading 480p video...');
+        const { sasUrl: videoSasUrl } = await projectService.uploadVideo({ fileName: data.file.name });
+        await fetch(videoSasUrl, {
+          method: 'PUT',
+          body: resizedBlob,
+          headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'video/mp4' }
+        });
+        await projectService.notifyUploadComplete(data.file.name);
+        console.log('[BLOB DEBUG] 480p video uploaded');
+        
+        console.log('[BLOB DEBUG] Extracting audio from original file...');
+        const audioBlob = await ffmpegService.extractAudioAsWav(data.file);
+        console.log('[BLOB DEBUG] Audio extracted, uploading...');
+        
+        const { sasUrl: audioSasUrl } = await projectService.uploadAudio(data.file.name);
+        await fetch(audioSasUrl, {
+          method: 'PUT',
+          body: audioBlob,
+          headers: { 'x-ms-blob-type': 'BlockBlob' }
+        });
+        console.log('[BLOB DEBUG] Audio uploaded successfully');
+        
+        if (currentProject.autoExtractTranscript) {
+          console.log('[BLOB DEBUG] Auto-extracting transcript...');
+          await projectService.extractTranscript(data.file.name, currentProject.defaultTranscriptLanguage || 'en-US', false);
+          console.log('[BLOB DEBUG] Transcript extraction triggered');
+        }
+      } catch (error) {
+        console.error('[BLOB DEBUG] Background processing failed:', error);
+      }
+    })();
+  }
+
+  private async handleVideoSelect(data: { videoId: string }): Promise<void> {
+    console.log('[BLOB DEBUG] handleVideoSelect called:', data.videoId);
+    const state = store.getState();
+    const video = state.editor.importedVideos.find(v => v.id === data.videoId);
+    
+    console.log('[BLOB DEBUG] handleVideoSelect: Found video:', { found: !!video, url: video?.url, isBlobUrl: video?.url.startsWith('blob:') });
+    
+    if (video) {
+      const { selectImportedVideo, setCurrentVideo, setVideoTranscript } = await import('@/store/editorSlice');
+      store.dispatch(selectImportedVideo(video.id));
+      
+      let transcript = undefined;
+      if (video.transcriptUrl) {
+        try {
+          const response = await fetch(video.transcriptUrl);
+          const transcriptData = await response.json();
+          transcript = this.normalizeTranscriptFormat(transcriptData);
+          if (transcript) {
+            store.dispatch(setVideoTranscript(transcript));
+          }
+        } catch (error) {
+          console.error('Failed to load transcript:', error);
+        }
+      }
+      
+      console.log('[BLOB DEBUG] handleVideoSelect: Dispatching setCurrentVideo with URL:', video.url);
+      store.dispatch(setCurrentVideo({
+        videoUrl: video.url,
+        fileName: video.name,
+        frames: [],
+        duration: 0,
+        transcript
+      }));
+    }
+  }
+
+  private async handleVideoDelete(data: { videoId: string }): Promise<void> {
+    const state = store.getState();
+    const video = state.editor.importedVideos.find(v => v.id === data.videoId);
+    if (!video) return;
+    
+    const { removeImportedVideo, setCurrentVideo, setVideoTranscript } = await import('@/store/editorSlice');
+    const { videoFileCache } = await import('./videoFileCache');
+    const { deleteMediaFile } = await import('@/lib/mediaDB');
+    
+    // Revoke blob URL
+    if (video.url) {
+      URL.revokeObjectURL(video.url);
+    }
+    
+    // Delete from video file cache
+    videoFileCache.deleteFile(data.videoId);
+    
+    // Delete from IndexedDB
+    await deleteMediaFile(data.videoId);
+    
+    // Remove from Redux
+    store.dispatch(removeImportedVideo(data.videoId));
+    
+    // Clear transcript if this was the current video
+    const currentVideo = state.editor.currentVideo;
+    if (currentVideo?.fileName === video.name) {
+      store.dispatch(setVideoTranscript({ segments: [], fullText: '', language: 'en' }));
+    }
+    
+    // Load next video if any
+    const remaining = state.editor.importedVideos.filter(v => v.id !== data.videoId);
+    if (remaining.length > 0) {
+      store.dispatch(setCurrentVideo({
+        videoUrl: remaining[0].url,
+        fileName: remaining[0].name,
+        frames: [],
+        duration: 0
+      }));
+    } else {
+      store.dispatch(setCurrentVideo(null));
+    }
+    
+    // Call backend API to delete all resources
+    const currentProject = state.project.currentProject;
+    if (currentProject) {
+      try {
+        const { projectService } = await import('./projectService');
+        await projectService.deleteVideo(video.name);
+        console.log('Video resources deleted from server:', video.name);
+      } catch (error) {
+        console.error('Failed to delete video from server:', error);
+      }
+    }
+  }
+
+  private async handleExtractSegment(data: { videoId: string; startTime: number; endTime: number; segment: any }): Promise<void> {
+    const { addWorkingSegment, removeWorkingSegment } = await import('@/store/editorSlice');
+    const { segmentStorage } = await import('./segmentStorage');
+    const { videoFileCache } = await import('./videoFileCache');
+    
+    const segmentId = `segment-${Date.now()}`;
+    
+    const workingSegment = {
+      id: segmentId,
+      videoUrl: '',
+      duration: data.endTime - data.startTime,
+      transcriptSegment: data.segment,
+      sourceVideoUrl: data.videoId,
+      startTime: data.startTime,
+      endTime: data.endTime
+    };
+    
+    store.dispatch(addWorkingSegment(workingSegment));
+    eventBus.emit('video:save-composition', {});
+    await this.syncWorkingTranscript();
+    
+    const extractionPromise = (async () => {
+      try {
+        const videoFile = await videoFileCache.getFile(data.videoId);
+        if (!videoFile) throw new Error('Video file not found in cache');
+        
+        const { ffmpegService } = await import('./ffmpegService');
+        const segmentBlob = await ffmpegService.extractSegmentFromFile(videoFile, data.startTime, data.endTime);
+        await segmentStorage.storeSegment(segmentId, segmentBlob);
+        console.log(`Background extraction completed for ${segmentId}`);
+      } catch (error) {
+        console.error('Failed to extract segment:', error);
+        store.dispatch(removeWorkingSegment(segmentId));
+        throw error;
+      }
+    })();
+    
+    segmentStorage.trackExtraction(segmentId, extractionPromise);
+  }
+
+  private async handleReorderSegments(data: { segments: any[] }): Promise<void> {
+    const { reorderWorkingSegments } = await import('@/store/editorSlice');
+    store.dispatch(reorderWorkingSegments(data.segments));
+    eventBus.emit('video:save-composition', {});
+    await this.syncWorkingTranscript();
+  }
+
+  private async syncWorkingTranscript(): Promise<void> {
+    try {
+      const state = store.getState();
+      const { workingSegments } = state.editor;
+      const { currentProject } = state.project;
+      
+      if (!currentProject) return;
+      
+      const transcript = {
+        segments: workingSegments.map(seg => ({
+          text: seg.transcriptSegment.text,
+          startTime: seg.startTime || seg.transcriptSegment.startTime,
+          endTime: seg.endTime || seg.transcriptSegment.endTime,
+          confidence: seg.transcriptSegment.confidence,
+          sourceVideoId: seg.sourceVideoUrl
+        })),
+        fullText: workingSegments.map(seg => seg.transcriptSegment.text).join(' '),
+        language: 'en'
+      };
+      
+      const { projectService } = await import('@/services/projectService');
+      await projectService.updateEditingTranscript(transcript, currentProject.id);
+    } catch (error) {
+      console.error('Failed to sync working transcript:', error);
+    }
+  }
+
+  private async handleDeleteSegment(data: { segmentId: string }): Promise<void> {
+    const { removeWorkingSegment } = await import('@/store/editorSlice');
+    const { segmentStorage } = await import('./segmentStorage');
+    
+    await segmentStorage.deleteSegment(data.segmentId);
+    store.dispatch(removeWorkingSegment(data.segmentId));
+    eventBus.emit('video:save-composition', {});
+    await this.syncWorkingTranscript();
+  }
+
+  private async handleSaveComposition(): Promise<void> {
+    try {
+      const state = store.getState();
+      const { workingSegments } = state.editor;
+      
+      if (workingSegments.length === 0) return;
+
+      const { compositionService } = await import('./compositionService');
+      
+      const compositionSegments = workingSegments.map(seg => ({
+        id: seg.id,
+        sourceVideoUrl: seg.sourceVideoUrl || seg.videoUrl,
+        startTime: seg.startTime !== undefined ? seg.startTime : 0,
+        endTime: seg.endTime !== undefined ? seg.endTime : (seg.startTime || 0) + seg.duration,
+        transcriptText: seg.transcriptSegment.text
+      }));
+      
+      compositionService.createComposition(compositionSegments);
+      console.log('Composition saved (version history):', compositionService.exportToJSON());
+    } catch (error) {
+      console.error('Failed to save composition:', error);
+    }
+  }
+
+  private async handleGenerateComposition(): Promise<void> {
+    try {
+      const state = store.getState();
+      const { workingSegments, workingVideo } = state.editor;
+      
+      if (workingSegments.length === 0) return;
+
+      const { setGeneratingVideo, addCompositionVersion, setWorkingVideo } = await import('@/store/editorSlice');
+      const { compositionService } = await import('./compositionService');
+      const { ffmpegService } = await import('./ffmpegService');
+      const { segmentStorage } = await import('./segmentStorage');
+      
+      store.dispatch(setGeneratingVideo(true));
+      
+      await segmentStorage.waitForPendingExtractions();
+      
+      const compositionSegments = workingSegments.map(seg => ({
+        id: seg.id,
+        sourceVideoUrl: seg.sourceVideoUrl || seg.videoUrl,
+        startTime: seg.startTime !== undefined ? seg.startTime : 0,
+        endTime: seg.endTime !== undefined ? seg.endTime : (seg.startTime || 0) + seg.duration,
+        transcriptText: seg.transcriptSegment.text
+      }));
+      
+      const composition = compositionService.createComposition(compositionSegments);
+      console.log('Composition JSON:', compositionService.exportToJSON());
+      
+      const segmentIds = workingSegments.map(seg => seg.id);
+      const segmentBlobs = await segmentStorage.getAllSegments(segmentIds);
+      
+      if (segmentBlobs.length !== workingSegments.length) {
+        throw new Error(`Some segments are missing from storage (${segmentBlobs.length}/${workingSegments.length})`);
+      }
+      
+      const smoothTransitions = store.getState().editor.smoothTransitions;
+      const concatenatedBlob = await ffmpegService.concatenateSegments(segmentBlobs, smoothTransitions);
+      const concatenatedUrl = URL.createObjectURL(concatenatedBlob);
+      
+      if (workingVideo?.videoUrl) {
+        URL.revokeObjectURL(workingVideo.videoUrl);
+      }
+      
+      const totalDuration = workingSegments.reduce((sum, seg) => sum + seg.duration, 0);
+      
+      store.dispatch(addCompositionVersion({
+        version: composition.version,
+        timestamp: composition.timestamp,
+        videoUrl: concatenatedUrl
+      }));
+      
+      store.dispatch(setWorkingVideo({
+        videoUrl: concatenatedUrl,
+        fileName: `working-v${composition.version}`,
+        frames: [],
+        duration: totalDuration
+      }));
+      
+      store.dispatch(setGeneratingVideo(false));
+      eventBus.emit('video:composition-generated', { success: true, version: composition.version });
+    } catch (error) {
+      console.error('Failed to generate composition:', error);
+      const { setGeneratingVideo } = await import('@/store/editorSlice');
+      store.dispatch(setGeneratingVideo(false));
+      eventBus.emit('video:composition-generated', { success: false, error });
+    }
+  }
+
+  private async handleUndoComposition(): Promise<void> {
+    const { undoComposition, setWorkingVideo } = await import('@/store/editorSlice');
+    const { compositionService } = await import('./compositionService');
+    
+    const previousComposition = compositionService.undo();
+    if (previousComposition) {
+      store.dispatch(undoComposition());
+      
+      const state = store.getState();
+      const previousVersion = state.editor.compositionHistory[state.editor.compositionHistory.length - 1];
+      
+      if (previousVersion) {
+        store.dispatch(setWorkingVideo({
+          videoUrl: previousVersion.videoUrl,
+          fileName: `working-v${previousVersion.version}`,
+          frames: [],
+          duration: 0
+        }));
+      }
     }
   }
 }

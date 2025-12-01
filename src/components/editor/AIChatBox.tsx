@@ -143,7 +143,15 @@ export function AIChatBox({ projectId }: AIChatBoxProps) {
                       {message.searchResults.map((result, idx) => (
                         <div
                           key={idx}
-                          className="bg-background border border-border rounded p-2 cursor-pointer hover:bg-accent transition-colors"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('segment', JSON.stringify({
+                              text: result.text,
+                              startTime: result.startTime,
+                              endTime: result.endTime
+                            }));
+                          }}
+                          className="bg-background border border-border rounded p-2 cursor-move hover:bg-accent transition-colors"
                           onClick={() => handleTimestampClick(result.startTime)}
                         >
                           <div className="flex items-center gap-2 text-xs font-medium mb-1">

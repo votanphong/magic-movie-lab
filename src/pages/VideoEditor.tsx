@@ -1,13 +1,11 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { EditorHeader } from "@/components/editor/EditorHeader";
-import { EditorSidebar } from "@/components/editor/EditorSidebar";
-import { MediaPanel } from "@/components/editor/MediaPanel";
-import { EditorCanvas } from "@/components/editor/EditorCanvas";
-import { Timeline } from "@/components/editor/Timeline";
-import { EditingSidebar } from "@/components/editor/EditingSidebar";
-import { AIChatBox } from "@/components/editor/AIChatBox";
-import { TaskStatusPanel } from "@/components/TaskStatusPanel";
+import { TranscriptPanel } from "@/components/editor/TranscriptPanel";
+import { VideoPlayer } from "@/components/editor/VideoPlayer";
+import { VideoTabs } from "@/components/editor/VideoTabs";
+import { MediaControls } from "@/components/editor/MediaControls";
+import { AgentPanel } from "@/components/editor/AgentPanel";
 import { eventBus } from "@/services/eventBus";
 import { projectEventHandler } from "@/services/projectEventHandler";
 import { uiEventHandler } from "@/services/uiEventHandler";
@@ -36,9 +34,11 @@ import {
   openDeleteDialog,
   closeDeleteDialog,
   setCurrentVideo,
+  setWorkingVideo,
   setProcessingVideo,
   setProcessingStatus,
   loadProjectState,
+  clearImportedVideos,
 } from "@/store/editorSlice";
 import { useVideoUpload } from "@/hooks/useVideoUpload";
 import { projectStorage } from "@/services/projectStorage";
@@ -75,36 +75,38 @@ const VideoEditor = () => {
       return;
     }
     
-    // Clean up IndexedDB on first load
-    const cleanupStorage = async () => {
-      try {
-        const { deleteProjectMedia } = await import('@/lib/mediaDB');
-        await deleteProjectMedia(currentProject.id);
-      } catch (error) {
-        console.error('Failed to cleanup storage:', error);
+    // Load existing media and project state
+    dispatch(loadMediaFromDB(currentProject.id) as any);
+    
+    const savedState = projectStorage.load(currentProject.id);
+    if (savedState) {
+      dispatch(loadProjectState(savedState));
+    }
+    
+    eventBus.emit('project:loaded', { projectId: currentProject.id });
+  }, [dispatch, currentProject, navigate]);
+
+  useEffect(() => {
+    return () => {
+      if (currentProject) {
+        // Clean up local storage when leaving editor
+        const cleanup = async () => {
+          try {
+            const { deleteProjectMedia } = await import('@/lib/mediaDB');
+            await deleteProjectMedia(currentProject.id);
+            projectStorage.clear(currentProject.id);
+          } catch (error) {
+            console.error('Failed to cleanup local storage:', error);
+          }
+        };
+        cleanup();
+        
+        dispatch(setCurrentVideo(null));
+        dispatch(setWorkingVideo(null));
+        dispatch(clearImportedVideos());
       }
     };
-    
-    cleanupStorage().then(async () => {
-      dispatch(loadMediaFromDB(currentProject.id) as any);
-      
-      const savedState = projectStorage.load(currentProject.id);
-      if (savedState) {
-        dispatch(loadProjectState(savedState));
-        
-        if (savedState.currentVideo?.fileName) {
-          const { projectService } = await import('@/services/projectService');
-          const resources = await projectService.getProjectResources(currentProject.id);
-          
-          if (resources.audioUrl) {
-            eventBus.emit('ui:load-audio', { url: resources.audioUrl });
-          }
-        }
-      }
-      
-      eventBus.emit('project:loaded', { projectId: currentProject.id });
-    });
-  }, [dispatch, currentProject, navigate]);
+  }, [currentProject, dispatch]);
 
   const pollForTranscript = async (fileName: string) => {
     const maxAttempts = 30; // 5 minutes with 10s intervals
@@ -189,29 +191,62 @@ const VideoEditor = () => {
   const currentTime = useAppSelector((state) => state.editor.currentTime);
   const hasMedia = mediaFiles.length > 0 || currentVideo !== null;
   
+  const workingVideo = useAppSelector((state) => state.editor.workingVideo);
+  const importedVideos = useAppSelector((state) => state.editor.importedVideos);
+  
   useEffect(() => {
     if (currentProject && currentVideo) {
-      projectStorage.save(currentProject.id, { currentVideo, currentTime });
+      projectStorage.save(currentProject.id, { currentVideo, workingVideo, currentTime, importedVideos });
     }
-  }, [currentVideo, currentTime, currentProject]);
+  }, [currentVideo, workingVideo, currentTime, currentProject, importedVideos]);
 
   return (
-    <div className="h-screen flex flex-col bg-background overflow-hidden">
+    <div className="h-screen flex flex-col bg-muted/30">
       <EditorHeader />
-      <div className="flex-1 flex overflow-hidden min-h-0">
-        <EditorSidebar 
-          activeTab={activeTab} 
-          onTabChange={(tab) => dispatch(setActiveTab(tab))} 
-        />
-        <div className="flex-1 flex flex-col overflow-hidden min-h-0" style={{ marginRight: activeEditingPanel ? '384px' : '64px' }}>
-          <EditorCanvas hasMedia={currentVideo !== null} />
-          <Timeline />
+      
+      <div className="flex-1 flex gap-4 p-4 min-h-0">
+        <div className="w-64 flex-shrink-0 flex flex-col min-h-0">
+          <TranscriptPanel />
         </div>
-        <EditingSidebar 
-          hasMedia={currentVideo !== null} 
-          activePanel={activeEditingPanel}
-          onPanelChange={(panel) => dispatch(setActiveEditingPanel(panel))}
-        />
+
+        <div className="flex-1 flex flex-col gap-0 min-w-0 min-h-0">
+          <div className="flex-1 flex flex-col border border-border bg-background min-h-0">
+            <div className="flex-1 min-h-0">
+              <VideoPlayer />
+            </div>
+            <VideoTabs />
+            <MediaControls />
+          </div>
+        </div>
+
+        <div className="w-80 flex-shrink-0 flex flex-col min-h-0">
+          <div className="h-full flex flex-col border border-border bg-background">
+            <div className="p-3 border-b border-border">
+              <h3 className="text-sm font-semibold">Editing plan</h3>
+            </div>
+            <div className="flex-1 overflow-auto p-3">
+              <p className="text-sm text-muted-foreground">No editing plan yet</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="h-64 flex border-t border-border bg-background">
+        <div className="flex-1">
+          <AgentPanel title="Media Producer" />
+        </div>
+        <div className="flex-1">
+          <AgentPanel title="Video Director" />
+        </div>
+        <div className="flex-1">
+          <AgentPanel title="Script Writer" />
+        </div>
+        <div className="flex-1">
+          <AgentPanel title="Music Composer" />
+        </div>
+        <div className="flex-1 border-r-0">
+          <AgentPanel title="Marketing Manager" />
+        </div>
       </div>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={(open) => !open && dispatch(closeDeleteDialog())}>
@@ -228,9 +263,6 @@ const VideoEditor = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      
-      {currentProject && <AIChatBox projectId={currentProject.id} />}
-      <TaskStatusPanel />
     </div>
   );
 };

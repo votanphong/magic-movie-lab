@@ -5,24 +5,26 @@ import { useState, useEffect } from 'react';
 interface SubtitleOverlayProps {
   currentTime: number;
   isVisible: boolean;
+  videoType?: 'source' | 'working';
 }
 
-export function SubtitleOverlay({ currentTime, isVisible }: SubtitleOverlayProps) {
-  const { currentVideo } = useSelector((state: RootState) => state.editor);
+export function SubtitleOverlay({ currentTime, isVisible, videoType = 'source' }: SubtitleOverlayProps) {
+  const { currentVideo, workingVideo } = useSelector((state: RootState) => state.editor);
+  const video = videoType === 'source' ? currentVideo : workingVideo;
   const [currentSubtitle, setCurrentSubtitle] = useState<string>('');
 
   useEffect(() => {
-    if (!currentVideo?.transcript?.segments || !isVisible) {
+    if (!video?.transcript?.segments || !isVisible) {
       setCurrentSubtitle('');
       return;
     }
 
-    const segment = currentVideo.transcript.segments.find(
+    const segment = video.transcript.segments.find(
       (seg) => seg && currentTime >= seg.startTime && currentTime <= seg.endTime
     );
 
     setCurrentSubtitle(segment?.text || '');
-  }, [currentTime, currentVideo?.transcript, isVisible]);
+  }, [currentTime, video?.transcript, isVisible]);
 
   if (!currentSubtitle || !isVisible) {
     return null;

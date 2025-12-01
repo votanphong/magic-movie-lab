@@ -3,14 +3,15 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { RootState } from '../../store/store';
 import { setProjects, setCurrentProject, setLoading } from '../../store/projectSlice';
-import { projectService, Project } from '../../services/projectService';
+import { projectService, Project, ProjectConfig } from '../../services/projectService';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog';
-import { Plus, Video, Clock, Trash2, MoreVertical } from 'lucide-react';
+import { Plus, Video, Clock, Trash2, MoreVertical, ChevronDown, ChevronRight } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
+import { ProjectConfigForm } from '../project/ProjectConfigForm';
 
 export function ProjectList() {
   const dispatch = useDispatch();
@@ -18,6 +19,9 @@ export function ProjectList() {
   const { projects, loading } = useSelector((state: RootState) => state.project);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [projectName, setProjectName] = useState('');
+  const [projectDescription, setProjectDescription] = useState('');
+  const [projectConfig, setProjectConfig] = useState<ProjectConfig>({});
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
@@ -39,12 +43,27 @@ export function ProjectList() {
 
   const createProject = async () => {
     if (!projectName.trim()) return;
-    
+
     try {
-      const project = await projectService.createProject({ name: projectName });
+      // Check if config has any values
+      const hasConfig = projectConfig.targetPlatform ||
+        projectConfig.targetDuration ||
+        projectConfig.emotionalGoal ||
+        projectConfig.nonNegotiables;
+
+      const project = await projectService.createProject({
+        name: projectName,
+        description: projectDescription,
+        autoExtractTranscript: true,
+        defaultTranscriptLanguage: 'auto',
+        config: hasConfig ? projectConfig : undefined,
+      });
       dispatch(setProjects([project, ...projects]));
       dispatch(setCurrentProject(project));
       setProjectName('');
+      setProjectDescription('');
+      setProjectConfig({});
+      setShowAdvanced(false);
       setShowCreateDialog(false);
       navigate('/editor');
     } catch (error) {
@@ -64,7 +83,7 @@ export function ProjectList() {
 
   const confirmDelete = async () => {
     if (!projectToDelete) return;
-    
+
     try {
       await projectService.deleteProject(projectToDelete.id);
       dispatch(setProjects(projects.filter(p => p.id !== projectToDelete.id)));
@@ -105,6 +124,33 @@ export function ProjectList() {
                 onChange={(e) => setProjectName(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && createProject()}
               />
+              <textarea
+                placeholder="Project description - What is the subject of your project? What do you want to achieve?"
+                value={projectDescription}
+                onChange={(e) => setProjectDescription(e.target.value)}
+                className="w-full p-2 border rounded min-h-[80px] resize-none"
+                rows={3}
+              />
+
+              {/* Advanced Configuration Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 font-medium"
+              >
+                {showAdvanced ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                Advanced Configuration
+              </button>
+
+              {showAdvanced && (
+                <div className="border rounded-lg p-4 bg-gray-50">
+                  <ProjectConfigForm
+                    config={projectConfig}
+                    onChange={setProjectConfig}
+                  />
+                </div>
+              )}
+
               <div className="flex justify-end space-x-2">
                 <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
                   Cancel
@@ -133,7 +179,7 @@ export function ProjectList() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         onClick={() => handleDeleteProject(project)}
                         className="text-destructive cursor-pointer"
                       >
@@ -151,6 +197,9 @@ export function ProjectList() {
                   <Clock className="w-4 h-4 mr-2" />
                   {formatDate(project.createdAt)}
                 </div>
+                {project.description && (
+                  <p className="text-sm text-gray-700 line-clamp-2">{project.description}</p>
+                )}
                 <div className="flex flex-wrap gap-1">
                   {project.hasTranscript && (
                     <span className="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs">
@@ -169,12 +218,28 @@ export function ProjectList() {
                   )}
                 </div>
               </div>
-              <Button 
-                className="w-full mt-4" 
-                onClick={() => openProject(project)}
-              >
-                Open Project
-              </Button>
+              <div className="space-y-2 mt-4">
+                <Button
+                  className="w-full"
+                  onClick={() => openProject(project)}
+                >
+                  Open Project
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={async () => {
+                    try {
+                      await projectService.testAIAnalysis(project.id);
+                      alert('Test AI analysis job queued!');
+                    } catch (error) {
+                      console.error('Failed to trigger test:', error);
+                    }
+                  }}
+                >
+                  Test AI Analysis
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -191,7 +256,7 @@ export function ProjectList() {
           </Button>
         </div>
       )}
-      
+
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>

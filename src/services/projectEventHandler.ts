@@ -10,12 +10,17 @@ class ProjectEventHandler {
   private initialized = false;
 
   init(): void {
-    if (this.initialized) return;
+    if (this.initialized) {
+      console.log('[BLOB DEBUG] ProjectEventHandler already initialized');
+      return;
+    }
     this.initialized = true;
+    console.log('[BLOB DEBUG] ProjectEventHandler initializing...');
     eventBus.on('project:loaded', this.handleProjectLoaded.bind(this));
     eventBus.on('resources:loaded', this.handleResourcesLoaded.bind(this));
     eventBus.on('video:added-to-media', this.handleVideoAddedToMedia.bind(this));
     eventBus.on('video:added-to-canvas', this.handleVideoAddedToCanvas.bind(this));
+    console.log('[BLOB DEBUG] ProjectEventHandler: video:added-to-canvas listener registered');
     eventBus.on('audio:extracted', this.handleAudioExtracted.bind(this));
     eventBus.on('transcript:generated', this.handleTranscriptGenerated.bind(this));
     eventBus.on('transcript:completed', this.handleTranscriptCompleted.bind(this));
@@ -28,19 +33,23 @@ class ProjectEventHandler {
     eventBus.on('panel:toggle', this.handlePanelToggle.bind(this));
     eventBus.on('video:remove-from-canvas', this.handleRemoveFromCanvas.bind(this));
     eventBus.on('media:delete-permanently', this.handleDeletePermanently.bind(this));
+    eventBus.on('video:large-upload-complete', this.handleLargeUploadComplete.bind(this));
+    eventBus.on('video:480p-ready', this.handle480pReady.bind(this));
   }
 
   private async handleProjectLoaded(data: ProjectLoadedEvent): Promise<void> {
     console.log('[Event]ProjectLoaded: Loading project resources for', data.projectId);
+    
+    // Clear previous project state when switching projects
+    if (this.currentProjectId !== data.projectId) {
+      this.loadedResources.clear();
+      this.processedVideos.clear();
+    }
+    
     this.currentProjectId = data.projectId;
     
     if (!data.projectId) {
       console.error('[Event]ProjectLoaded: No projectId provided');
-      return;
-    }
-    
-    if (this.loadedResources.has(data.projectId)) {
-      console.log('[Event]ProjectLoaded: Resources already loaded, skipping');
       return;
     }
     
@@ -56,22 +65,23 @@ class ProjectEventHandler {
       const { projectService } = await import('./projectService');
       const resources = await projectService.getProjectResources(projectId);
       
-      if (resources.videoUrl) {
-        console.log('[Event]LoadResources: Loading video from cloud');
-        eventBus.emit('ui:load-video', { url: resources.videoUrl });
+      if (resources.uploadedVideos && resources.uploadedVideos.length > 0) {
+        await this.downloadAndStoreVideos(resources.uploadedVideos, projectId);
       }
       
-      if (resources.audioUrl) {
-        console.log('[Event]LoadResources: Loading audio from cloud');
-        eventBus.emit('ui:load-audio', { url: resources.audioUrl });
+      if (resources.workingTranscriptUrl) {
+        await this.loadWorkingTranscript(resources.workingTranscriptUrl, projectId);
       }
       
-      if (resources.transcriptUrl && !this.loadedResources.has(`transcript-${projectId}`)) {
-        console.log('[Event]LoadResources: Loading transcript from cloud');
-        const response = await fetch(resources.transcriptUrl);
-        const transcript = await response.json();
-        eventBus.emit('ui:load-transcript', transcript);
-        this.loadedResources.add(`transcript-${projectId}`);
+      if (resources.workingVideoUrl) {
+        const { store } = await import('@/store/store');
+        const { setWorkingVideo } = await import('@/store/editorSlice');
+        store.dispatch(setWorkingVideo({
+          videoUrl: resources.workingVideoUrl,
+          fileName: 'working',
+          frames: [],
+          duration: 0
+        }));
       }
       
       taskManager.completeTask('load-resources');
@@ -81,6 +91,98 @@ class ProjectEventHandler {
       taskManager.failTask('load-resources');
       console.error('[Event]LoadResources: Failed to load resources:', error);
     }
+  }
+
+  private async downloadAndStoreVideos(videos: Array<{ fileName: string; url: string; url480p?: string; transcriptUrl?: string; hasEmbeddings?: boolean }>, projectId: string): Promise<void> {
+    if (videos.length === 0) return;
+    
+    const firstVideo = videos[0];
+    await this.downloadAndStoreVideo(firstVideo, projectId, true);
+    
+    for (let i = 1; i < videos.length; i++) {
+      this.downloadAndStoreVideo(videos[i], projectId, false).catch(error => {
+        console.error(`Failed to download video ${videos[i].fileName}:`, error);
+      });
+    }
+  }
+
+  private async downloadAndStoreVideo(video: { fileName: string; url: string; url480p?: string; transcriptUrl?: string; hasEmbeddings?: boolean }, projectId: string, loadToPlayer: boolean): Promise<void> {
+    const videoUrl = video.url480p || video.url;
+    
+    const [videoBlob, transcript] = await Promise.all([
+      fetch(videoUrl).then(r => r.blob()),
+      video.transcriptUrl ? fetch(video.transcriptUrl).then(r => r.json()).catch(() => null) : Promise.resolve(null)
+    ]);
+    
+    const { saveMediaFile } = await import('@/lib/mediaDB');
+    const { store } = await import('@/store/store');
+    const { addMediaFiles } = await import('@/store/mediaSlice');
+    const { setCurrentVideo, setVideoTranscript, addImportedVideo } = await import('@/store/editorSlice');
+    const { videoFileCache } = await import('./videoFileCache');
+    
+    const videoId = `${video.fileName}-${Date.now()}`;
+    const blobUrl = URL.createObjectURL(videoBlob);
+    
+    await saveMediaFile({
+      id: videoId,
+      projectId,
+      name: video.fileName,
+      type: 'video',
+      blob: videoBlob
+    });
+    
+    store.dispatch(addMediaFiles([{
+      id: videoId,
+      name: video.fileName,
+      url: blobUrl,
+      type: 'video',
+      duration: '0:00'
+    }]));
+    
+    const videoFile = new File([videoBlob], video.fileName, { type: 'video/mp4' });
+    await videoFileCache.storeFile(videoId, videoFile);
+    
+    store.dispatch(addImportedVideo({
+      id: videoId,
+      name: video.fileName,
+      url: blobUrl,
+      transcriptUrl: video.transcriptUrl,
+      transcriptStatus: video.transcriptUrl ? 'completed' : 'idle',
+      embeddingStatus: video.hasEmbeddings ? 'completed' : 'idle'
+    }));
+    
+    // Don't check status for existing project videos - they're already processed
+    
+    if (loadToPlayer) {
+      const normalizedTranscript = transcript ? this.normalizeTranscript(transcript) : undefined;
+      
+      store.dispatch(setCurrentVideo({
+        videoUrl: blobUrl,
+        fileName: video.fileName,
+        frames: [],
+        duration: 0,
+        transcript: normalizedTranscript
+      }));
+      
+      if (normalizedTranscript) {
+        store.dispatch(setVideoTranscript(normalizedTranscript));
+      }
+    }
+  }
+
+  private normalizeTranscript(transcript: any): any {
+    const segments = (transcript.Segments || transcript.segments || []).map((seg: any) => ({
+      text: seg.Text || seg.text || '',
+      startTime: seg.StartTime || seg.startTime || 0,
+      endTime: seg.EndTime || seg.endTime || 0,
+      confidence: seg.Confidence || seg.confidence || 1
+    }));
+    
+    return {
+      segments,
+      fullText: transcript.FullText || transcript.fullText || '',
+      language: transcript.Language || transcript.language || 'en'
+    };
   }
 
   private async handleResourcesLoaded(data: ResourcesLoadedEvent): Promise<void> {
@@ -133,21 +235,23 @@ class ProjectEventHandler {
 
   private async handleVideoAddedToCanvas(data: { file: File }): Promise<void> {
     const videoKey = `${data.file.name}-${data.file.size}`;
-    console.log('[Event]VideoAddedToCanvas: Processing video for canvas', data.file.name);
+    console.log('[BLOB DEBUG] [Event]VideoAddedToCanvas: Processing video for canvas', { fileName: data.file.name, fileSize: data.file.size });
     
     if (this.processedVideos.has(videoKey)) {
-      console.log('[Event]VideoAddedToCanvas: Video already processed, skipping');
+      console.log('[BLOB DEBUG] [Event]VideoAddedToCanvas: Video already processed, skipping');
       return;
     }
     
     this.processedVideos.add(videoKey);
     await memoryMonitor.throttleIfNeeded();
     
-    console.log('[Event]VideoAddedToCanvas: Uploading video first');
-    await this.uploadVideoFile(data.file);
+    console.log('[BLOB DEBUG] [Event]VideoAddedToCanvas: Step 1 - Extract and upload audio');
+    await this.extractAudioAndTranscribe(data.file);
     
-    console.log('[Event]VideoAddedToCanvas: Starting audio extraction only');
-    this.extractAudioAndTranscribe(data.file);
+    console.log('[BLOB DEBUG] [Event]VideoAddedToCanvas: Step 2 - Upload video (transcription already triggered)');
+    this.uploadVideoFile(data.file).catch(error => {
+      console.error('[BLOB DEBUG] [Event]VideoAddedToCanvas: Video upload failed:', error);
+    });
   }
 
   private async checkAndProcessVideo(file: File): Promise<void> {
@@ -163,7 +267,7 @@ class ProjectEventHandler {
       }
       
       const { projectService } = await import('./projectService');
-      const resources = await projectService.getProjectResources(this.currentProjectId);
+      const resources = await projectService.getProjectResources(this.currentProjectId, false);
       
       if (!resources.audioUrl) {
         console.log('[Event]ProcessVideo: No audio found, extracting from video');
@@ -437,8 +541,8 @@ class ProjectEventHandler {
     taskManager.createTask('delete-media', 'Deleting media and resources');
     
     try {
-      const { deleteProjectMedia } = await import('@/lib/mediaDB');
-      await deleteProjectMedia(this.currentProjectId!, data.mediaId);
+      const { deleteMediaFile } = await import('@/lib/mediaDB');
+      await deleteMediaFile(data.mediaId);
       
       const { projectService } = await import('./projectService');
       await projectService.deleteMediaResources(data.mediaId);
@@ -472,6 +576,100 @@ class ProjectEventHandler {
     } catch (error) {
       console.error('[Event]UploadVideo: Failed to upload video:', error);
       throw error;
+    }
+  }
+
+  private async handleLargeUploadComplete(data: { fileName: string; fileId: string; projectId: string }): Promise<void> {
+    console.log('[Event]LargeUploadComplete: Waiting for server processing', data.fileName);
+  }
+
+  private async handle480pReady(data: { fileName: string; fileId: string }): Promise<void> {
+    console.log('[Event]480pReady: Downloading 480p video', data.fileName);
+    
+    try {
+      const { projectService } = await import('./projectService');
+      const { url } = await projectService.get480pVideoUrl(data.fileName);
+      
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      
+      const { store } = await import('@/store/store');
+      const { addMediaFiles } = await import('@/store/mediaSlice');
+      const { saveMediaFile } = await import('@/lib/mediaDB');
+      const { setUploadStatus } = await import('@/store/editorSlice');
+      
+      const currentProject = store.getState().project.currentProject;
+      if (!currentProject) return;
+      
+      const storedFile = {
+        id: data.fileId,
+        projectId: currentProject.id,
+        name: data.fileName,
+        type: 'video' as const,
+        blob
+      };
+      
+      await saveMediaFile(storedFile);
+      
+      store.dispatch(addMediaFiles([{
+        id: data.fileId,
+        name: data.fileName,
+        url: blobUrl,
+        type: 'video',
+        duration: '0:00'
+      }]));
+      
+      store.dispatch(setUploadStatus(null));
+      
+      console.log('[Event]480pReady: 480p video downloaded and stored');
+    } catch (error) {
+      console.error('[Event]480pReady: Failed to download 480p video:', error);
+    }
+  }
+
+  private async loadWorkingTranscript(transcriptUrl: string, projectId: string): Promise<void> {
+    try {
+      const response = await fetch(transcriptUrl);
+      const transcript = await response.json();
+      
+      if (!transcript.segments || transcript.segments.length === 0) return;
+      
+      const { store } = await import('@/store/store');
+      const { addWorkingSegment } = await import('@/store/editorSlice');
+      const { segmentStorage } = await import('./segmentStorage');
+      const { videoFileCache } = await import('./videoFileCache');
+      const { ffmpegService } = await import('./ffmpegService');
+      
+      const importedVideos = store.getState().editor.importedVideos;
+      
+      for (let i = 0; i < transcript.segments.length; i++) {
+        const segment = transcript.segments[i];
+        const segmentId = `segment-${Date.now()}-${i}`;
+        const sourceVideoId = segment.sourceVideoId || importedVideos[0]?.id || '';
+        
+        const workingSegment = {
+          id: segmentId,
+          videoUrl: '',
+          duration: segment.endTime - segment.startTime,
+          transcriptSegment: segment,
+          sourceVideoUrl: sourceVideoId,
+          startTime: segment.startTime,
+          endTime: segment.endTime
+        };
+        
+        store.dispatch(addWorkingSegment(workingSegment));
+        
+        const videoFile = await videoFileCache.getFile(sourceVideoId);
+        if (videoFile) {
+          const segmentBlob = await ffmpegService.extractSegmentFromFile(videoFile, segment.startTime, segment.endTime);
+          await segmentStorage.storeSegment(segmentId, segmentBlob);
+        }
+      }
+      
+      console.log('[Event]LoadWorkingTranscript: Loaded and extracted segments');
+    } catch (error) {
+      console.error('[Event]LoadWorkingTranscript: Failed:', error);
     }
   }
 

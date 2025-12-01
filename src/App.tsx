@@ -11,12 +11,23 @@ import { store } from "@/store/store";
 import Index from "./pages/Index";
 import VideoEditor from "./pages/VideoEditor";
 import NotFound from "./pages/NotFound";
+import { useEffect } from "react";
 
 const queryClient = new QueryClient();
 
 function AppContent() {
   const location = useLocation();
   const isEditorRoute = location.pathname === "/editor";
+
+  useEffect(() => {
+    const keys = Object.keys(localStorage);
+    keys.forEach(key => {
+      if (key.startsWith('project_')) {
+        localStorage.removeItem(key);
+      }
+    });
+    console.log('localStorage cleaned up on app load');
+  }, []);
 
   if (isEditorRoute) {
     return (

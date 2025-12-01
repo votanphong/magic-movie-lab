@@ -1,6 +1,8 @@
 interface ProjectEditorState {
   currentVideo: any | null;
+  workingVideo: any | null;
   currentTime: number;
+  importedVideos: Array<{ id: string; name: string; url: string }>;
 }
 
 const getStorageKey = (projectId: string) => `project_${projectId}_editor`;
