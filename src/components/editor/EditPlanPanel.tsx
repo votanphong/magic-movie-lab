@@ -1,307 +1,167 @@
-import { useState, useEffect } from 'react';
-import { useAppSelector } from '@/store/hooks';
+import { useEffect } from 'react';
+import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { 
-  FileText, 
-  Video, 
-  Clock, 
-  Target, 
-  Lightbulb,
-  Plus,
-  Edit3,
-  Trash2,
-  CheckCircle
-} from 'lucide-react';
-
-interface PlanItem {
-  id: string;
-  title: string;
-  description: string;
-  type: 'scene' | 'transition' | 'effect' | 'audio';
-  duration?: number;
-  completed: boolean;
-  order: number;
-}
+import { Progress } from '@/components/ui/progress';
+import { Clock, Loader2, Play, Scissors, MessageSquare } from 'lucide-react';
+import { setPreviewGenerating, triggerDraftPreview, loadDraft } from '@/store/draftSlice';
+import { eventBus } from '@/services/eventBus';
+import { videoProcessingService } from '@/services/videoProcessingService';
+import { brainService } from '@/services/brainService';
 
 export function EditPlanPanel() {
+  const dispatch = useAppDispatch();
   const { currentProject } = useAppSelector((state) => state.project);
-  const [planItems, setPlanItems] = useState<PlanItem[]>([]);
-  const [newItemTitle, setNewItemTitle] = useState('');
-  const [newItemDescription, setNewItemDescription] = useState('');
-  const [selectedType, setSelectedType] = useState<PlanItem['type']>('scene');
+  const { importedVideos, selectedVideoId } = useAppSelector((state) => state.editor);
+  const { draft, loading, previewGenerating, previewProgress, previewStatus, previewUrl } = useAppSelector((state) => state.draft);
 
   useEffect(() => {
-    // Load existing plan items from local storage or initialize with default items
-    const savedPlan = localStorage.getItem(`editPlan_${currentProject?.id}`);
-    if (savedPlan) {
-      setPlanItems(JSON.parse(savedPlan));
-    } else {
-      // Initialize with some default plan items based on project description
-      const defaultItems: PlanItem[] = [
-        {
-          id: '1',
-          title: 'Opening Scene',
-          description: 'Create an engaging opening that captures attention',
-          type: 'scene',
-          duration: 30,
-          completed: false,
-          order: 1
-        },
-        {
-          id: '2',
-          title: 'Main Content',
-          description: 'Present the core message or story',
-          type: 'scene',
-          duration: 120,
-          completed: false,
-          order: 2
-        },
-        {
-          id: '3',
-          title: 'Closing',
-          description: 'Wrap up with a strong conclusion',
-          type: 'scene',
-          duration: 20,
-          completed: false,
-          order: 3
-        }
-      ];
-      setPlanItems(defaultItems);
+    if (currentProject?.id && draft) {
+      startPreviewGeneration();
     }
-  }, [currentProject?.id]);
+  }, [draft, currentProject?.id]);
 
-  useEffect(() => {
-    // Save plan items to local storage whenever they change
-    if (currentProject?.id) {
-      localStorage.setItem(`editPlan_${currentProject.id}`, JSON.stringify(planItems));
-    }
-  }, [planItems, currentProject?.id]);
-
-  const addPlanItem = () => {
-    if (!newItemTitle.trim()) return;
-
-    const newItem: PlanItem = {
-      id: Date.now().toString(),
-      title: newItemTitle,
-      description: newItemDescription,
-      type: selectedType,
-      completed: false,
-      order: planItems.length + 1
-    };
-
-    setPlanItems([...planItems, newItem]);
-    setNewItemTitle('');
-    setNewItemDescription('');
+  const handleTestDraft = () => {
+    if (!currentProject?.id) return;
+    dispatch(triggerDraftPreview(currentProject.id) as any);
+    dispatch(loadDraft(currentProject.id) as any);
   };
 
-  const toggleItemCompletion = (id: string) => {
-    setPlanItems(items =>
-      items.map(item =>
-        item.id === id ? { ...item, completed: !item.completed } : item
-      )
+  const startPreviewGeneration = async () => {
+    if (!currentProject?.id || !selectedVideoId || previewUrl) return;
+    
+    const selectedVideo = importedVideos.find(v => v.id === selectedVideoId);
+    if (!selectedVideo) return;
+
+    try {
+      dispatch(setPreviewGenerating(true));
+      const timeline = await brainService.getVideoTimeline(currentProject.id);
+      videoProcessingService.generateDraftPreview(currentProject.id, selectedVideo.url, timeline);
+    } catch (error) {
+      console.error('Error starting preview generation:', error);
+      dispatch(setPreviewGenerating(false));
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="h-full flex flex-col border border-border bg-background">
+        <div className="p-3 border-b border-border">
+          <h3 className="text-sm font-semibold">Edit Plan</h3>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+      </div>
     );
-  };
+  }
 
-  const deleteItem = (id: string) => {
-    setPlanItems(items => items.filter(item => item.id !== id));
-  };
-
-  const getTypeIcon = (type: PlanItem['type']) => {
-    switch (type) {
-      case 'scene': return <Video className="h-4 w-4" />;
-      case 'transition': return <Edit3 className="h-4 w-4" />;
-      case 'effect': return <Lightbulb className="h-4 w-4" />;
-      case 'audio': return <FileText className="h-4 w-4" />;
-    }
-  };
-
-  const getTypeColor = (type: PlanItem['type']) => {
-    switch (type) {
-      case 'scene': return 'bg-blue-100 text-blue-800';
-      case 'transition': return 'bg-green-100 text-green-800';
-      case 'effect': return 'bg-purple-100 text-purple-800';
-      case 'audio': return 'bg-orange-100 text-orange-800';
-    }
-  };
-
-  const totalDuration = planItems.reduce((sum, item) => sum + (item.duration || 0), 0);
-  const completedItems = planItems.filter(item => item.completed).length;
-  const progressPercentage = planItems.length > 0 ? (completedItems / planItems.length) * 100 : 0;
+  if (!draft) {
+    return (
+      <div className="h-full flex flex-col border border-border bg-background">
+        <div className="p-3 border-b border-border flex items-center justify-between">
+          <h3 className="text-sm font-semibold">Edit Plan</h3>
+          <Button onClick={handleTestDraft} size="sm" variant="outline" className="text-xs">
+            Test Draft
+          </Button>
+        </div>
+        <div className="flex-1 flex items-center justify-center p-3">
+          <p className="text-sm text-muted-foreground">No draft plan yet</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="h-full flex flex-col bg-background">
-      {/* Header */}
-      <div className="p-6 border-b border-border">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold">Edit Plan</h2>
-          <Badge variant="outline" className="flex items-center gap-1">
-            <Target className="h-3 w-3" />
-            {completedItems}/{planItems.length} Complete
-          </Badge>
-        </div>
-        
-        {currentProject?.description && (
-          <Card className="mb-4">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Project Goal</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <p className="text-sm text-muted-foreground">{currentProject.description}</p>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Progress Overview */}
-        <div className="grid grid-cols-3 gap-4 mb-4">
-          <Card>
-            <CardContent className="p-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <div>
-                  <p className="text-sm font-medium">{Math.round(progressPercentage)}%</p>
-                  <p className="text-xs text-muted-foreground">Progress</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-3">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-blue-600" />
-                <div>
-                  <p className="text-sm font-medium">{Math.floor(totalDuration / 60)}:{(totalDuration % 60).toString().padStart(2, '0')}</p>
-                  <p className="text-xs text-muted-foreground">Duration</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-3">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-purple-600" />
-                <div>
-                  <p className="text-sm font-medium">{planItems.length}</p>
-                  <p className="text-xs text-muted-foreground">Items</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-gray-200 rounded-full h-2">
-          <div 
-            className="bg-blue-600 h-2 rounded-full transition-all duration-300" 
-            style={{ width: `${progressPercentage}%` }}
-          ></div>
+    <div className="h-full flex flex-col border border-border bg-background">
+      <div className="p-3 border-b border-border flex items-center justify-between">
+        <h3 className="text-sm font-semibold">Edit Plan</h3>
+        <div className="flex items-center gap-2">
+          <Button onClick={handleTestDraft} size="sm" variant="outline" className="text-xs">
+            Test Draft
+          </Button>
+          <Badge variant="secondary" className="text-xs">{draft.status}</Badge>
         </div>
       </div>
 
-      {/* Plan Items */}
-      <ScrollArea className="flex-1 p-6">
-        <div className="space-y-4">
-          {planItems.map((item) => (
-            <Card key={item.id} className={`transition-all ${item.completed ? 'opacity-75' : ''}`}>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3 flex-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => toggleItemCompletion(item.id)}
-                      className={`mt-1 ${item.completed ? 'text-green-600' : 'text-gray-400'}`}
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                    </Button>
-                    
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className={`font-medium ${item.completed ? 'line-through text-muted-foreground' : ''}`}>
-                          {item.title}
-                        </h3>
-                        <Badge variant="secondary" className={`text-xs ${getTypeColor(item.type)}`}>
-                          {getTypeIcon(item.type)}
-                          <span className="ml-1 capitalize">{item.type}</span>
-                        </Badge>
-                        {item.duration && (
-                          <Badge variant="outline" className="text-xs">
-                            <Clock className="h-3 w-3 mr-1" />
-                            {item.duration}s
-                          </Badge>
-                        )}
-                      </div>
-                      <p className={`text-sm ${item.completed ? 'line-through text-muted-foreground' : 'text-muted-foreground'}`}>
-                        {item.description}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => deleteItem(item.id)}
-                    className="text-red-500 hover:text-red-700"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+      <ScrollArea className="flex-1">
+        <div className="p-3 space-y-3">
+          {/* Strategy Summary */}
+          <Card>
+            <CardContent className="p-3 space-y-2">
+              <p className="text-xs font-semibold">Strategy</p>
+              <p className="text-xs text-muted-foreground break-words">{draft.strategy_summary.goal_alignment}</p>
+            </CardContent>
+          </Card>
+
+          {/* Timeline */}
+          {draft.timeline_structure.map((section, index) => (
+            <Card key={index}>
+              <CardContent className="p-3 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-xs font-semibold break-words flex-1">{section.section}</p>
+                  <Badge variant="outline" className="text-xs whitespace-nowrap">{section.time_range.split('(')[0].trim()}</Badge>
                 </div>
+                <p className="text-xs text-muted-foreground break-words">{section.content}</p>
               </CardContent>
             </Card>
           ))}
+
+          {/* Cut Report */}
+          <Card>
+            <CardContent className="p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <Scissors className="h-3 w-3 flex-shrink-0" />
+                <p className="text-xs font-semibold">Cuts</p>
+              </div>
+              <p className="text-xs text-muted-foreground break-words">{draft.cut_report.removed_duration}</p>
+            </CardContent>
+          </Card>
+
+          {/* Producer Question */}
+          <Card className="border-amber-500">
+            <CardContent className="p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="h-3 w-3 flex-shrink-0" />
+                <p className="text-xs font-semibold">Question</p>
+              </div>
+              <p className="text-xs text-muted-foreground break-words">{draft.producer_question.question}</p>
+              {draft.producer_question.options.map((option, i) => (
+                <Button key={i} variant="outline" size="sm" className="w-full text-xs justify-start break-words whitespace-normal h-auto py-2">
+                  {option}
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Preview Progress */}
+          {previewGenerating && !previewUrl && (
+            <Card>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <p className="text-xs">{previewStatus}</p>
+                </div>
+                <Progress value={previewProgress} />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Preview Video */}
+          {previewUrl && (
+            <Card>
+              <CardContent className="p-3 space-y-2">
+                <video controls autoPlay className="w-full rounded" src={previewUrl} />
+                <Button asChild size="sm" className="w-full">
+                  <a href={previewUrl} download="preview.mp4">Download</a>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </ScrollArea>
-
-      {/* Add New Item */}
-      <div className="p-6 border-t border-border">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Add New Plan Item
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <input
-              type="text"
-              placeholder="Item title"
-              value={newItemTitle}
-              onChange={(e) => setNewItemTitle(e.target.value)}
-              className="w-full p-2 border rounded text-sm"
-            />
-            
-            <textarea
-              placeholder="Description"
-              value={newItemDescription}
-              onChange={(e) => setNewItemDescription(e.target.value)}
-              className="w-full p-2 border rounded text-sm resize-none"
-              rows={2}
-            />
-            
-            <div className="flex gap-2">
-              <select
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value as PlanItem['type'])}
-                className="flex-1 p-2 border rounded text-sm"
-              >
-                <option value="scene">Scene</option>
-                <option value="transition">Transition</option>
-                <option value="effect">Effect</option>
-                <option value="audio">Audio</option>
-              </select>
-              
-              <Button onClick={addPlanItem} disabled={!newItemTitle.trim()} size="sm">
-                Add Item
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
     </div>
   );
 }

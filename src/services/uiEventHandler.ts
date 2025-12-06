@@ -30,6 +30,9 @@ class UIEventHandler {
     eventBus.on('video:save-composition', this.handleSaveComposition.bind(this));
     eventBus.on('video:generate-composition', this.handleGenerateComposition.bind(this));
     eventBus.on('video:undo-composition', this.handleUndoComposition.bind(this));
+    eventBus.on('draft:trigger-preview', this.handleTriggerPreview.bind(this));
+    eventBus.on('draft-preview-progress', this.handlePreviewProgress.bind(this));
+    eventBus.on('draft-preview-completed', this.handlePreviewCompleted.bind(this));
   }
 
   private handleLoadVideo(data: { url: string }): void {
@@ -66,7 +69,7 @@ class UIEventHandler {
     }
   }
 
-  private handleLoadTranscript(transcript: any): void {
+  private async handleLoadTranscript(transcript: any): Promise<void> {
     console.log('UI: Loading transcript:', transcript);
     
     // Convert PascalCase to camelCase for consistency with manual transcripts
@@ -87,6 +90,15 @@ class UIEventHandler {
         }));
       } else {
         console.log('UI: No current video to add transcript to');
+      }
+      
+      // Trigger Brain service workflow
+      const currentProject = state.project.currentProject;
+      if (currentProject) {
+        console.log('UI: Triggering Brain service workflow for project:', currentProject.id);
+        const { triggerDraftPreview, loadDraft } = await import('@/store/draftSlice');
+        store.dispatch(triggerDraftPreview(currentProject.id) as any);
+        store.dispatch(loadDraft(currentProject.id) as any);
       }
     } else {
       console.log('UI: Transcript normalization returned null');
@@ -627,6 +639,28 @@ class UIEventHandler {
           duration: 0
         }));
       }
+    }
+  }
+
+  private async handleTriggerPreview(data: { projectId: string }): Promise<void> {
+    const { triggerDraftPreview } = await import('@/store/draftSlice');
+    store.dispatch(triggerDraftPreview(data.projectId) as any);
+  }
+
+  private async handlePreviewProgress(data: { progress: number; status: string; stage: string }): Promise<void> {
+    const { setPreviewProgress, setPreviewStatus, setPreviewGenerating } = await import('@/store/draftSlice');
+    store.dispatch(setPreviewProgress(data.progress));
+    store.dispatch(setPreviewStatus(data.status));
+    if (data.stage === 'completed' || data.stage === 'error') {
+      store.dispatch(setPreviewGenerating(false));
+    }
+  }
+
+  private async handlePreviewCompleted(data: { previewUrl: string; projectId: string }): Promise<void> {
+    const { setPreviewUrl } = await import('@/store/draftSlice');
+    const state = store.getState();
+    if (state.project.currentProject?.id === data.projectId) {
+      store.dispatch(setPreviewUrl(data.previewUrl));
     }
   }
 }

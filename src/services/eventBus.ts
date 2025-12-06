@@ -123,3 +123,14 @@ export interface AISearchResultsEvent {
   }>;
   error?: string;
 }
+
+export interface DraftPreviewProgressEvent {
+  progress: number;
+  status: string;
+  stage: 'loading' | 'extracting' | 'concatenating' | 'completed' | 'error';
+}
+
+export interface DraftPreviewCompletedEvent {
+  previewUrl: string;
+  projectId: string;
+}

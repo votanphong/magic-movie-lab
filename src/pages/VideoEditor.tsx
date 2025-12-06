@@ -6,6 +6,7 @@ import { VideoPlayer } from "@/components/editor/VideoPlayer";
 import { VideoTabs } from "@/components/editor/VideoTabs";
 import { MediaControls } from "@/components/editor/MediaControls";
 import { AgentPanel } from "@/components/editor/AgentPanel";
+import { EditPlanPanel } from "@/components/editor/EditPlanPanel";
 import { eventBus } from "@/services/eventBus";
 import { projectEventHandler } from "@/services/projectEventHandler";
 import { uiEventHandler } from "@/services/uiEventHandler";
@@ -209,8 +210,8 @@ const VideoEditor = () => {
           <TranscriptPanel />
         </div>
 
-        <div className="flex-1 flex flex-col gap-0 min-w-0 min-h-0">
-          <div className="flex-1 flex flex-col border border-border bg-background min-h-0">
+        <div className="w-[40%] flex flex-col gap-0 min-h-0">
+          <div className="h-80 flex flex-col border border-border bg-background">
             <div className="flex-1 min-h-0">
               <VideoPlayer />
             </div>
@@ -219,15 +220,8 @@ const VideoEditor = () => {
           </div>
         </div>
 
-        <div className="w-80 flex-shrink-0 flex flex-col min-h-0">
-          <div className="h-full flex flex-col border border-border bg-background">
-            <div className="p-3 border-b border-border">
-              <h3 className="text-sm font-semibold">Editing plan</h3>
-            </div>
-            <div className="flex-1 overflow-auto p-3">
-              <p className="text-sm text-muted-foreground">No editing plan yet</p>
-            </div>
-          </div>
+        <div className="w-[60%] flex-shrink-0 flex flex-col min-h-0">
+          <EditPlanPanel />
         </div>
       </div>
 

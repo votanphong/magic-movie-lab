@@ -218,26 +218,12 @@ export function ProjectList() {
                   )}
                 </div>
               </div>
-              <div className="space-y-2 mt-4">
+              <div className="mt-4">
                 <Button
                   className="w-full"
                   onClick={() => openProject(project)}
                 >
                   Open Project
-                </Button>
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={async () => {
-                    try {
-                      await projectService.testAIAnalysis(project.id);
-                      alert('Test AI analysis job queued!');
-                    } catch (error) {
-                      console.error('Failed to trigger test:', error);
-                    }
-                  }}
-                >
-                  Test AI Analysis
                 </Button>
               </div>
             </CardContent>

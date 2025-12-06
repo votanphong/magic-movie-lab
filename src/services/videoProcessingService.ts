@@ -139,5 +139,70 @@ export class VideoProcessingTransaction {
 export const videoProcessingService = {
   createTransaction(fileName: string, videoBlob: Blob, onStatusUpdate: (status: ProcessingStatus) => void): VideoProcessingTransaction {
     return new VideoProcessingTransaction(fileName, videoBlob, onStatusUpdate);
+  },
+
+  async generateDraftPreview(projectId: string, videoUrl: string, timeline: any): Promise<void> {
+    const { eventBus } = await import('./eventBus');
+    
+    try {
+      eventBus.emit('draft-preview-progress', {
+        progress: 0,
+        status: 'Loading video timeline...',
+        stage: 'loading'
+      });
+
+      // Extract segments in background
+      eventBus.emit('draft-preview-progress', {
+        progress: 10,
+        status: 'Extracting video segments...',
+        stage: 'extracting'
+      });
+
+      const segments: Blob[] = [];
+      for (let i = 0; i < timeline.segments.length; i++) {
+        const segment = timeline.segments[i];
+        const blob = await ffmpegService.extractSegment(
+          videoUrl,
+          segment.sourceTimeRange.start,
+          segment.sourceTimeRange.end
+        );
+        segments.push(blob);
+        
+        const progress = 10 + (i / timeline.segments.length) * 60;
+        eventBus.emit('draft-preview-progress', {
+          progress,
+          status: `Extracting segment ${i + 1}/${timeline.segments.length}...`,
+          stage: 'extracting'
+        });
+      }
+
+      // Concatenate segments
+      eventBus.emit('draft-preview-progress', {
+        progress: 70,
+        status: 'Combining segments...',
+        stage: 'concatenating'
+      });
+
+      const finalVideo = await ffmpegService.concatenateSegments(segments, false);
+      const previewUrl = URL.createObjectURL(finalVideo);
+
+      eventBus.emit('draft-preview-progress', {
+        progress: 100,
+        status: 'Preview ready!',
+        stage: 'completed'
+      });
+
+      eventBus.emit('draft-preview-completed', {
+        previewUrl,
+        projectId
+      });
+    } catch (error) {
+      console.error('Error generating draft preview:', error);
+      eventBus.emit('draft-preview-progress', {
+        progress: 0,
+        status: 'Error generating preview',
+        stage: 'error'
+      });
+    }
   }
 };

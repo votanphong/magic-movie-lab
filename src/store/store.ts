@@ -5,6 +5,7 @@ import editHistoryReducer from './editHistorySlice';
 import edlReducer from './edlSlice';
 import projectReducer from './projectSlice';
 import videoProcessingReducer from './videoProcessingSlice';
+import draftReducer from './draftSlice';
 
 export const store = configureStore({
   reducer: {
@@ -14,6 +15,7 @@ export const store = configureStore({
     edl: edlReducer,
     project: projectReducer,
     videoProcessing: videoProcessingReducer,
+    draft: draftReducer,
   },
 });
 
